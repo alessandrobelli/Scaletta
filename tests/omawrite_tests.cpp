@@ -453,6 +453,31 @@ private:
     }
 
 private slots:
+    void vaultNewWindowLeavesTheRememberedTabsAlone() {
+        QTemporaryDir notes;
+        QTemporaryDir state;
+        const QString a = writeNote(notes.path(), QStringLiteral("A.md"));
+        const QString b = writeNote(notes.path(), QStringLiteral("B.md"));
+        const QString ini = state.filePath(QStringLiteral("vault.ini"));
+        {
+            QSettings settings(ini, QSettings::IniFormat);
+            Vault first(nullptr, &settings);
+            first.setFolder(notes.path());
+            first.openTab(a);
+        }
+        {
+            QSettings settings(ini, QSettings::IniFormat);
+            Vault second(nullptr, &settings);
+            second.forgetTabs();
+            QVERIFY(second.tabs().isEmpty());
+            second.openTab(QString());
+            second.openTab(b);
+        }
+        QSettings settings(ini, QSettings::IniFormat);
+        Vault restored(nullptr, &settings);
+        QCOMPARE(restored.tabs(), QStringList({a}));
+    }
+
     void vaultTurnsOffAndKeepsOnlyTheCurrentTab() {
         QTemporaryDir notes;
         QTemporaryDir state;

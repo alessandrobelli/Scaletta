@@ -104,6 +104,11 @@ int main(int argc, char *argv[]) {
     // last time; without one, the tab that was showing opens again. A
     // recovered draft keeps the window, and the tab follows whatever it shows.
     Vault &vault = *backend.vault();
+    if (qEnvironmentVariableIsSet("OMAWRITE_NEW_WINDOW")) {
+        // Its own children are not new windows of this one.
+        qunsetenv("OMAWRITE_NEW_WINDOW");
+        vault.forgetTabs();
+    }
     const QStringList args = app.arguments();
     if (args.size() > 1)
         backend.openOrStartFile(QUrl::fromLocalFile(args.at(1)));

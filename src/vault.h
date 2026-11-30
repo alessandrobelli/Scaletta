@@ -65,6 +65,10 @@ public:
     Q_INVOKABLE int indexOfTab(const QString &path) const;
     Q_INVOKABLE QString tabTitle(int index) const;
 
+    // A window opened with Ctrl+N starts with no tabs and keeps its own,
+    // leaving the remembered ones to the window they came from.
+    void forgetTabs();
+
     // Creates an empty note named after the query in the vault's top
     // folder. Returns its path, or an empty string when the name is unusable,
     // taken, or the file could not be written.
@@ -92,5 +96,6 @@ private:
     QStringList m_notes;
     QStringList m_tabs;
     int m_currentTab = -1;
+    bool m_remembersTabs = true;
     QStringList m_recent;
 };

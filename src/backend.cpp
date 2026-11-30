@@ -542,8 +542,13 @@ void Backend::printDocument() {
 }
 
 void Backend::newWindow() {
-    const bool started = QProcess::startDetached(QCoreApplication::applicationFilePath(),
-                                                 QStringList());
+    // The new window starts empty rather than reopening this one's tabs.
+    QProcess process;
+    process.setProgram(QCoreApplication::applicationFilePath());
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("OMAWRITE_NEW_WINDOW"), QStringLiteral("1"));
+    process.setProcessEnvironment(environment);
+    const bool started = process.startDetached();
     if (!started)
         setStatus(tr("Could not open a new window."));
 }

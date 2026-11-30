@@ -359,7 +359,17 @@ void Vault::setCurrentTab(int index) {
     saveTabs();
 }
 
+void Vault::forgetTabs() {
+    m_remembersTabs = false;
+    m_tabs.clear();
+    m_currentTab = -1;
+    emit tabsChanged();
+    emit currentTabChanged();
+}
+
 void Vault::saveTabs() {
+    if (!m_remembersTabs)
+        return;
     // An untitled draft lives in crash recovery, not in the tab list.
     QStringList named;
     int current = 0;
