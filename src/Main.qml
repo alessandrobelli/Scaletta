@@ -14,6 +14,7 @@ ApplicationWindow {
     visible: true
     title: (backend.modified ? "* " : "") + backend.fileName + " - " + qsTr("Write")
 
+    readonly property var vault: backend.vault
     readonly property bool darkMode: backend.darkMode
     readonly property color pageColor: backend.themeBackground
     readonly property color textColor: backend.themeForeground
@@ -46,6 +47,13 @@ ApplicationWindow {
     property string pendingAction: ""
     property bool replaceOpen: false
     property bool awaitingPendingSave: false
+    // Tabs: one document shows at a time, and switching saves it and loads
+    // the next, keeping where the caret and the scroll were in each.
+    property bool switchingTabs: false
+    property string pendingTabPath: ""
+    property bool pendingTabReplace: false
+    property var tabViews: ({})
+    readonly property int tabBarHeight: vault.enabled && vault.tabs.length > 1 ? win.scaledSize(30) : 0
     property int lastWindowVisibility: Window.Windowed
 
     onVisibilityChanged: {
@@ -58,7 +66,7 @@ ApplicationWindow {
     color: pageColor
 
     onClosing: function(close) {
-        if (closeConfirmed || !backend.modified)
+        if (closeConfirmed || !backend.modified || backend.flushAutoSave())
             return;
 
         close.accepted = false;
@@ -68,6 +76,11 @@ ApplicationWindow {
     }
 
     function requestOpen(url) {
+        var path = vault.pathForUrl(url);
+        if (vault.enabled && path.length > 0) {
+            openInTab(path, false, false);
+            return;
+        }
         if (!backend.modified) {
             backend.open(url);
             return;
@@ -75,6 +88,167 @@ ApplicationWindow {
         pendingOpenUrl = url;
         pendingAction = "open";
         unsavedChangesDialog.open();
+    }
+
+    function currentTabPath() {
+        return vault.currentTab >= 0 ? vault.tabs[vault.currentTab] : "";
+    }
+
+    function rememberView() {
+        var path = currentTabPath();
+        if (path.length === 0)
+            return;
+        var views = tabViews;
+        views[path] = { cursor: editor.cursorPosition, contentY: editorFlick.contentY };
+        tabViews = views;
+    }
+
+    function restoreView(path) {
+        var view = tabViews[path];
+        if (!view)
+            return;
+        editor.cursorPosition = Math.min(view.cursor, editor.length);
+        // The layout of the loaded text settles first, or the scroll is
+        // clamped to the height of the document it replaced.
+        Qt.callLater(function() {
+            editorFlick.scrollTo(editorFlick.clampContentY(view.contentY));
+        });
+    }
+
+    // Leaving a document saves it as auto-save would; anything that cannot
+    // be saved quietly (an untitled draft, a file changed on disk) asks first.
+    function leaveNeedsAsking() {
+        return backend.modified && !backend.flushAutoSave();
+    }
+
+    // Opens the note in a tab: the one already showing it, a new one beside
+    // the current tab, or the current tab itself. An empty untitled tab
+    // gives way to the note.
+    function openInTab(path, inCurrentTab, confirmed) {
+        path = vault.cleanPath(path);
+        var current = vault.currentTab;
+        var currentPath = currentTabPath();
+        var existing = vault.indexOfTab(path);
+        if (path.length === 0 || (existing >= 0 && existing === current))
+            return;
+        if (!confirmed && leaveNeedsAsking()) {
+            pendingTabPath = path;
+            pendingTabReplace = inCurrentTab;
+            pendingAction = "tab";
+            unsavedChangesDialog.open();
+            return;
+        }
+
+        rememberView();
+        switchingTabs = true;
+        backend.open(vault.urlForPath(path));
+        switchingTabs = false;
+        // A note that could not be read leaves everything as it was; the
+        // footer says why.
+        if (vault.pathForUrl(backend.fileUrl) !== path)
+            return;
+
+        var dropCurrent = current >= 0 && (inCurrentTab || currentPath.length === 0);
+        if (existing >= 0)
+            vault.currentTab = existing;
+        else
+            vault.openTab(path);
+        if (dropCurrent)
+            vault.closeTab(vault.indexOfTab(currentPath));
+        vault.currentTab = vault.indexOfTab(path);
+        vault.noteOpened(path);
+        restoreView(path);
+        editor.forceActiveFocus();
+    }
+
+    function activateTab(index) {
+        if (index >= 0 && index < vault.tabs.length && index !== vault.currentTab)
+            openInTab(vault.tabs[index], false, false);
+    }
+
+    function cycleTab(step) {
+        var count = vault.tabs.length;
+        if (count > 1)
+            activateTab((vault.currentTab + step + count) % count);
+    }
+
+    // The last tab leaves an empty untitled document rather than a window
+    // with nothing in it.
+    function closeCurrentTab(confirmed) {
+        if (!confirmed && leaveNeedsAsking()) {
+            pendingAction = "closeTab";
+            unsavedChangesDialog.open();
+            return;
+        }
+        var current = vault.currentTab;
+        var currentPath = currentTabPath();
+        if (vault.tabs.length <= 1) {
+            switchingTabs = true;
+            backend.newDocument();
+            switchingTabs = false;
+            if (current >= 0)
+                vault.setTabPath(current, "");
+            else
+                vault.openTab("");
+            editor.forceActiveFocus();
+            return;
+        }
+
+        var next = current + 1 < vault.tabs.length ? current + 1 : current - 1;
+        var nextPath = vault.tabs[next];
+        switchingTabs = true;
+        backend.open(vault.urlForPath(nextPath));
+        switchingTabs = false;
+        if (vault.pathForUrl(backend.fileUrl) !== nextPath) {
+            // Its file is gone; drop that tab too and try the next one. What
+            // was showing still is, so it needs no second confirmation.
+            vault.closeTab(next);
+            closeCurrentTab(true);
+            return;
+        }
+        vault.closeTab(vault.indexOfTab(currentPath));
+        vault.currentTab = vault.indexOfTab(nextPath);
+        restoreView(nextPath);
+        editor.forceActiveFocus();
+    }
+
+    // A tab other than the current one was saved when it was left, so it
+    // closes without asking.
+    function closeTab(index) {
+        if (index === vault.currentTab)
+            closeCurrentTab(false);
+        else
+            vault.closeTab(index);
+    }
+
+    // Without a notes folder Ctrl+O is the plain file chooser it always was.
+    function openNoteSwitcher() {
+        if (!vault.enabled) {
+            backend.openDialog();
+            return;
+        }
+        if (!noteSwitcher.opened)
+            noteSwitcher.open();
+    }
+
+    function chooseNotesFolder() {
+        if (typeof filePicker !== "undefined" && filePicker)
+            filePicker.openFolder(vault.folder.length > 0 ? vault.folder : backend.suggestedOpenDirectory());
+    }
+
+    function turnOffNotesFolder() {
+        vault.folder = "";
+        vault.closeOtherTabs();
+        backend.setStatus(qsTr("Notes folder off"));
+    }
+
+    function createNote(name) {
+        var path = vault.createNote(name);
+        if (path.length === 0) {
+            backend.setStatus(qsTr("Could not create %1.").arg(name));
+            return;
+        }
+        openInTab(path, false, false);
     }
 
     function completePendingAction() {
@@ -85,6 +259,10 @@ ApplicationWindow {
             close();
         } else if (action === "open") {
             backend.open(pendingOpenUrl);
+        } else if (action === "tab") {
+            openInTab(pendingTabPath, pendingTabReplace, true);
+        } else if (action === "closeTab") {
+            closeCurrentTab(true);
         }
     }
 
@@ -251,7 +429,42 @@ ApplicationWindow {
 
     Shortcut {
         sequence: "Ctrl+O"
+        onActivated: win.openNoteSwitcher()
+    }
+
+    // Any file at all, through the desktop's file chooser.
+    Shortcut {
+        sequence: "Ctrl+Shift+O"
         onActivated: backend.openDialog()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+W"
+        enabled: vault.enabled
+        onActivated: win.closeCurrentTab(false)
+    }
+
+    Shortcut {
+        sequences: ["Ctrl+Tab", "Ctrl+PgDown"]
+        enabled: vault.enabled
+        onActivated: win.cycleTab(1)
+    }
+
+    Shortcut {
+        sequences: ["Ctrl+Shift+Tab", "Ctrl+Backtab", "Ctrl+Shift+Backtab", "Ctrl+PgUp"]
+        enabled: vault.enabled
+        onActivated: win.cycleTab(-1)
+    }
+
+    Instantiator {
+        model: 9
+        delegate: Shortcut {
+            required property int index
+            enabled: vault.enabled
+            sequence: "Ctrl+" + (index + 1)
+            // Ctrl+9 is the last tab, as in a browser.
+            onActivated: win.activateTab(index === 8 ? vault.tabs.length - 1 : index)
+        }
     }
 
     Shortcut {
@@ -325,6 +538,12 @@ ApplicationWindow {
         }
 
         // Inserting the file leaves the caret at its end; start at the top.
+        // Save As gives the tab its new file.
+        function onFileUrlChanged() {
+            if (!win.switchingTabs && vault.currentTab >= 0)
+                vault.setTabPath(vault.currentTab, vault.pathForUrl(backend.fileUrl));
+        }
+
         function onFileOpened() {
             editor.cursorPosition = 0;
             editorFlick.scrollTo(0);
@@ -357,6 +576,11 @@ ApplicationWindow {
 
         function onSaveSelected(url) {
             backend.saveAs(url);
+        }
+
+        function onFolderSelected(url) {
+            vault.folder = vault.pathForUrl(url);
+            win.openNoteSwitcher();
         }
 
         function onCancelled(forSave) {
@@ -422,6 +646,7 @@ ApplicationWindow {
 
     ShortcutsDialog {
         id: shortcutsDialog
+        notesEnabled: win.vault.enabled
         darkMode: win.darkMode
         textScale: win.textScale
         textColor: win.textColor
@@ -447,7 +672,7 @@ ApplicationWindow {
             // Inset the scrolling area by the footer strip at both ends, so
             // scrolled text never runs under the footer buttons, status, or
             // word count, and stops just as far short of the top edge.
-            anchors.topMargin: win.footerHeight
+            anchors.topMargin: win.footerHeight + win.tabBarHeight
             anchors.bottomMargin: win.footerHeight
             clip: true
             contentWidth: width
@@ -1130,6 +1355,19 @@ ApplicationWindow {
                 onClicked: backend.openDialog()
             }
 
+            // Finds a note in the notes folder, or picks the folder first.
+            FooterIconButton {
+                objectName: "notesButton"
+                iconName: "notes"
+                size: win.scaledSize(16)
+                iconColor: win.mutedColor
+                opacity: 0.55
+                tooltip: vault.enabled ? qsTr("Find a note") : qsTr("Choose a notes folder")
+                tooltipColor: win.panelColor
+                tooltipTextColor: win.textColor
+                onClicked: vault.enabled ? win.openNoteSwitcher() : win.chooseNotesFolder()
+            }
+
             FooterIconButton {
                 id: fontButton
                 objectName: "fontButton"
@@ -1193,6 +1431,122 @@ ApplicationWindow {
             font.pixelSize: win.scaledSize(11)
         }
 
+
+        // The open notes, shown once there is more than one. Quiet like the
+        // footer: muted names, the current one in the text colour over an
+        // accent line.
+        ListView {
+            id: tabBar
+            objectName: "tabBar"
+            visible: win.tabBarHeight > 0
+            anchors.top: parent.top
+            anchors.topMargin: win.scaledSize(8)
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(contentWidth, win.width - 48)
+            height: win.tabBarHeight
+            orientation: ListView.Horizontal
+            spacing: win.scaledSize(4)
+            clip: true
+            interactive: contentWidth > width
+            boundsBehavior: Flickable.StopAtBounds
+            model: vault.tabs
+            currentIndex: vault.currentTab
+            highlightFollowsCurrentItem: false
+            onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+
+            delegate: Item {
+                id: tab
+                required property string modelData
+                required property int index
+                readonly property bool current: index === vault.currentTab
+
+                width: Math.min(win.scaledSize(220), tabLabel.implicitWidth + closeMark.width + win.scaledSize(28))
+                height: tabBar.height
+
+                HoverHandler { id: tabHover }
+
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                    onTapped: function(eventPoint, button) {
+                        if (button === Qt.MiddleButton)
+                            win.closeTab(tab.index);
+                        else
+                            win.activateTab(tab.index);
+                    }
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 5
+                    color: backend.themeAccent
+                    opacity: tab.current ? 0.12 : (tabHover.hovered ? 0.07 : 0)
+                }
+
+                Label {
+                    id: tabLabel
+                    anchors.left: parent.left
+                    anchors.leftMargin: win.scaledSize(12)
+                    anchors.right: closeMark.left
+                    anchors.rightMargin: win.scaledSize(4)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: (tab.current && backend.modified ? "• " : "")
+                          + (tab.modelData.length > 0 ? vault.tabTitle(tab.index) : qsTr("Untitled"))
+                    elide: Text.ElideRight
+                    color: tab.current ? win.textColor : win.mutedColor
+                    opacity: tab.current ? 0.95 : 0.75
+                    font.family: "IBM Plex Mono"
+                    font.pixelSize: win.scaledSize(12)
+                }
+
+                Label {
+                    id: closeMark
+                    anchors.right: parent.right
+                    anchors.rightMargin: win.scaledSize(8)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "×"
+                    color: win.mutedColor
+                    opacity: tabHover.hovered || closeTap.pressed ? 0.9 : 0
+                    font.family: "IBM Plex Mono"
+                    font.pixelSize: win.scaledSize(14)
+                    TapHandler {
+                        id: closeTap
+                        onTapped: win.closeTab(tab.index)
+                    }
+                }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: win.scaledSize(10)
+                    anchors.rightMargin: win.scaledSize(10)
+                    height: 2
+                    radius: 1
+                    color: backend.themeAccent
+                    visible: tab.current
+                }
+            }
+        }
+
+        NoteSwitcher {
+            id: noteSwitcher
+            objectName: "noteSwitcher"
+            parent: Overlay.overlay
+            x: Math.round((win.width - width) / 2)
+            y: Math.round(win.height * 0.12)
+            width: Math.min(win.scaledSize(680), win.width - 48)
+            textScale: win.textScale
+            panelColor: win.panelColor
+            textColor: win.textColor
+            mutedColor: win.mutedColor
+            highlightColor: backend.themeAccent
+            onNoteChosen: function(path, inCurrentTab) { win.openInTab(path, inCurrentTab, false); }
+            onCreateRequested: function(name) { win.createNote(name); }
+            onChangeFolderRequested: win.chooseNotesFolder()
+            onTurnOffRequested: win.turnOffNotesFolder()
+            vault: win.vault
+            onClosed: editor.forceActiveFocus()
+        }
 
         Pane {
             anchors.top: parent.top
