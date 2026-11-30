@@ -1433,7 +1433,8 @@ ApplicationWindow {
 
         // The open notes stay out of sight while writing. A row of faint dots
         // at the top says how many there are; pointing at the top edge, or
-        // switching tabs, brings in their names.
+        // switching tabs, brings in their names, bare like the footer: the
+        // current one in the text colour, each with an × to close it.
         Item {
             id: tabZone
             objectName: "tabZone"
@@ -1483,15 +1484,6 @@ ApplicationWindow {
                 }
             }
 
-            Rectangle {
-                anchors.centerIn: tabBar
-                width: tabBar.width + win.scaledSize(12)
-                height: tabBar.height + win.scaledSize(8)
-                radius: 8
-                color: win.panelColor
-                opacity: tabBar.opacity
-            }
-
             ListView {
                 id: tabBar
                 objectName: "tabBar"
@@ -1535,13 +1527,6 @@ ApplicationWindow {
                         }
                     }
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 5
-                        color: backend.themeAccent
-                        opacity: tab.current ? 0.12 : (tabHover.hovered ? 0.07 : 0)
-                    }
-
                     Label {
                         id: tabLabel
                         anchors.left: parent.left
@@ -1552,8 +1537,8 @@ ApplicationWindow {
                         text: (tab.current && backend.modified ? "• " : "")
                                   + (tab.modelData.length > 0 ? vault.tabTitle(tab.index) : qsTr("Untitled"))
                         elide: Text.ElideRight
-                        color: tab.current ? win.textColor : win.mutedColor
-                        opacity: tab.current ? 0.95 : 0.75
+                        color: tab.current || tabHover.hovered ? win.textColor : win.mutedColor
+                        opacity: tab.current ? 0.95 : 0.7
                         font.family: "IBM Plex Mono"
                         font.pixelSize: win.scaledSize(12)
                     }
@@ -1565,25 +1550,14 @@ ApplicationWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "×"
                         color: win.mutedColor
-                        opacity: tabHover.hovered || closeTap.pressed ? 0.9 : 0
+                        opacity: closeHover.hovered || closeTap.pressed ? 0.9 : 0.4
+                        HoverHandler { id: closeHover }
                         font.family: "IBM Plex Mono"
                         font.pixelSize: win.scaledSize(14)
                         TapHandler {
                                 id: closeTap
                                 onTapped: win.closeTab(tab.index)
                         }
-                    }
-
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.leftMargin: win.scaledSize(10)
-                        anchors.rightMargin: win.scaledSize(10)
-                        height: 2
-                        radius: 1
-                        color: backend.themeAccent
-                        visible: tab.current
                     }
                 }
             }
