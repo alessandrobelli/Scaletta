@@ -17,8 +17,8 @@ Install via the Omarchy Package Repository via the `omawrite` package. It's inst
 
 ## Notes folder
 
-Omawrite can also work like a quiet Obsidian. Click the magnifier in the footer
-and choose a folder of Markdown notes. From then on:
+Omawrite can also work like a quiet Obsidian. Click the library icon (books on a
+shelf) in the footer and choose a folder of Markdown notes. From then on:
 
 - `Ctrl+O` finds a note by fuzzy-matching its name and folders, recent notes
   first. `Enter` opens it in a new tab, `Ctrl+Enter` in the current one, and

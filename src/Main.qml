@@ -1357,7 +1357,7 @@ ApplicationWindow {
             // Finds a note in the notes folder, or picks the folder first.
             FooterIconButton {
                 objectName: "notesButton"
-                iconName: "notes"
+                iconName: "library"
                 size: win.scaledSize(16)
                 iconColor: win.mutedColor
                 opacity: 0.55
