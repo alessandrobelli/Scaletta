@@ -53,7 +53,6 @@ ApplicationWindow {
     property string pendingTabPath: ""
     property bool pendingTabReplace: false
     property var tabViews: ({})
-    readonly property int tabBarHeight: vault.enabled && vault.tabs.length > 1 ? win.scaledSize(30) : 0
     property int lastWindowVisibility: Window.Windowed
 
     onVisibilityChanged: {
@@ -672,7 +671,7 @@ ApplicationWindow {
             // Inset the scrolling area by the footer strip at both ends, so
             // scrolled text never runs under the footer buttons, status, or
             // word count, and stops just as far short of the top edge.
-            anchors.topMargin: win.footerHeight + win.tabBarHeight
+            anchors.topMargin: win.footerHeight
             anchors.bottomMargin: win.footerHeight
             clip: true
             contentWidth: width
@@ -1432,98 +1431,160 @@ ApplicationWindow {
         }
 
 
-        // The open notes, shown once there is more than one. Quiet like the
-        // footer: muted names, the current one in the text colour over an
-        // accent line.
-        ListView {
-            id: tabBar
-            objectName: "tabBar"
-            visible: win.tabBarHeight > 0
+        // The open notes stay out of sight while writing. A row of faint dots
+        // at the top says how many there are; pointing at the top edge, or
+        // switching tabs, brings in their names.
+        Item {
+            id: tabZone
+            objectName: "tabZone"
+            visible: win.vault.enabled && win.vault.tabs.length > 0
             anchors.top: parent.top
-            anchors.topMargin: win.scaledSize(8)
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(contentWidth, win.width - 48)
-            height: win.tabBarHeight
-            orientation: ListView.Horizontal
-            spacing: win.scaledSize(4)
-            clip: true
-            interactive: contentWidth > width
-            boundsBehavior: Flickable.StopAtBounds
-            model: vault.tabs
-            currentIndex: vault.currentTab
-            highlightFollowsCurrentItem: false
-            onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: win.footerHeight + win.scaledSize(16)
+            z: 9
 
-            delegate: Item {
-                id: tab
-                required property string modelData
-                required property int index
-                readonly property bool current: index === vault.currentTab
+            readonly property bool revealed: zoneHover.hovered || tabFlash.running
 
-                width: Math.min(win.scaledSize(220), tabLabel.implicitWidth + closeMark.width + win.scaledSize(28))
-                height: tabBar.height
+            HoverHandler { id: zoneHover }
 
-                HoverHandler { id: tabHover }
+            Timer {
+                id: tabFlash
+                interval: 1200
+            }
 
-                TapHandler {
-                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                    onTapped: function(eventPoint, button) {
-                        if (button === Qt.MiddleButton)
-                            win.closeTab(tab.index);
-                        else
-                            win.activateTab(tab.index);
+            Connections {
+                target: win.vault
+                function onCurrentTabChanged() { tabFlash.restart(); }
+                function onTabsChanged() { tabFlash.restart(); }
+            }
+
+            Row {
+                id: tabDots
+                objectName: "tabDots"
+                anchors.top: parent.top
+                anchors.topMargin: win.scaledSize(10)
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: win.scaledSize(6)
+                visible: win.vault.tabs.length > 1
+                opacity: tabZone.revealed ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: 120 } }
+
+                Repeater {
+                    model: win.vault.tabs
+                    delegate: Rectangle {
+                        required property int index
+                        width: win.scaledSize(5)
+                        height: width
+                        radius: width / 2
+                        color: index === win.vault.currentTab ? backend.themeAccent : win.mutedColor
+                        opacity: index === win.vault.currentTab ? 0.8 : 0.35
                     }
                 }
+            }
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 5
-                    color: backend.themeAccent
-                    opacity: tab.current ? 0.12 : (tabHover.hovered ? 0.07 : 0)
-                }
+            Rectangle {
+                anchors.centerIn: tabBar
+                width: tabBar.width + win.scaledSize(12)
+                height: tabBar.height + win.scaledSize(8)
+                radius: 8
+                color: win.panelColor
+                opacity: tabBar.opacity
+            }
 
-                Label {
-                    id: tabLabel
-                    anchors.left: parent.left
-                    anchors.leftMargin: win.scaledSize(12)
-                    anchors.right: closeMark.left
-                    anchors.rightMargin: win.scaledSize(4)
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: (tab.current && backend.modified ? "• " : "")
-                          + (tab.modelData.length > 0 ? vault.tabTitle(tab.index) : qsTr("Untitled"))
-                    elide: Text.ElideRight
-                    color: tab.current ? win.textColor : win.mutedColor
-                    opacity: tab.current ? 0.95 : 0.75
-                    font.family: "IBM Plex Mono"
-                    font.pixelSize: win.scaledSize(12)
-                }
+            ListView {
+                id: tabBar
+                objectName: "tabBar"
+                anchors.top: parent.top
+                anchors.topMargin: win.scaledSize(6)
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(contentWidth, win.width - 48)
+                height: win.scaledSize(30)
+                orientation: ListView.Horizontal
+                spacing: win.scaledSize(4)
+                clip: true
+                interactive: contentWidth > width
+                boundsBehavior: Flickable.StopAtBounds
+                model: win.vault.tabs
+                currentIndex: win.vault.currentTab
+                highlightFollowsCurrentItem: false
+                opacity: tabZone.revealed ? 1 : 0
+                visible: opacity > 0
+                enabled: tabZone.revealed
+                Behavior on opacity { NumberAnimation { duration: 120 } }
+                onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
 
-                Label {
-                    id: closeMark
-                    anchors.right: parent.right
-                    anchors.rightMargin: win.scaledSize(8)
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "×"
-                    color: win.mutedColor
-                    opacity: tabHover.hovered || closeTap.pressed ? 0.9 : 0
-                    font.family: "IBM Plex Mono"
-                    font.pixelSize: win.scaledSize(14)
+                delegate: Item {
+                    id: tab
+                    required property string modelData
+                    required property int index
+                    readonly property bool current: index === vault.currentTab
+
+                    width: Math.min(win.scaledSize(220), tabLabel.implicitWidth + closeMark.width + win.scaledSize(28))
+                    height: tabBar.height
+
+                    HoverHandler { id: tabHover }
+
                     TapHandler {
-                        id: closeTap
-                        onTapped: win.closeTab(tab.index)
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        onTapped: function(eventPoint, button) {
+                                if (button === Qt.MiddleButton)
+                                    win.closeTab(tab.index);
+                                else
+                                    win.activateTab(tab.index);
+                        }
                     }
-                }
 
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.leftMargin: win.scaledSize(10)
-                    anchors.rightMargin: win.scaledSize(10)
-                    height: 2
-                    radius: 1
-                    color: backend.themeAccent
-                    visible: tab.current
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 5
+                        color: backend.themeAccent
+                        opacity: tab.current ? 0.12 : (tabHover.hovered ? 0.07 : 0)
+                    }
+
+                    Label {
+                        id: tabLabel
+                        anchors.left: parent.left
+                        anchors.leftMargin: win.scaledSize(12)
+                        anchors.right: closeMark.left
+                        anchors.rightMargin: win.scaledSize(4)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: (tab.current && backend.modified ? "• " : "")
+                                  + (tab.modelData.length > 0 ? vault.tabTitle(tab.index) : qsTr("Untitled"))
+                        elide: Text.ElideRight
+                        color: tab.current ? win.textColor : win.mutedColor
+                        opacity: tab.current ? 0.95 : 0.75
+                        font.family: "IBM Plex Mono"
+                        font.pixelSize: win.scaledSize(12)
+                    }
+
+                    Label {
+                        id: closeMark
+                        anchors.right: parent.right
+                        anchors.rightMargin: win.scaledSize(8)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "×"
+                        color: win.mutedColor
+                        opacity: tabHover.hovered || closeTap.pressed ? 0.9 : 0
+                        font.family: "IBM Plex Mono"
+                        font.pixelSize: win.scaledSize(14)
+                        TapHandler {
+                                id: closeTap
+                                onTapped: win.closeTab(tab.index)
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.leftMargin: win.scaledSize(10)
+                        anchors.rightMargin: win.scaledSize(10)
+                        height: 2
+                        radius: 1
+                        color: backend.themeAccent
+                        visible: tab.current
+                    }
                 }
             }
         }
