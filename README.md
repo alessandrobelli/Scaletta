@@ -31,6 +31,8 @@ It is built on [Omawrite](https://github.com/omacom/omawrite), the minimal Markd
 
 ![The dashboard: pieces per beat, checklist counts, words per piece](docs/dashboard.png)
 
+![The dashboard's map: one piece in the centre, the pieces linked to it around it, each with the beat it is on](docs/map.png)
+
 **6. Settings you type in place.** Parts, kinds of piece, checklists, font, size, the colour of the strip and the keys for working on a piece, all on one page that looks like a note.
 
 ![The settings page](docs/settings.png)

@@ -309,5 +309,7 @@
   "No links yet. Write [[Note name]] in this note to link another.": "Ancora nessun link. Scrivi [[Nome nota]] in questa nota per collegarne un'altra.",
   "Click a note to put it in the centre · click the centre to open it": "Clicca una nota per metterla al centro · clicca il centro per aprirla",
   "beats": "momenti",
-  "map": "mappa"
+  "map": "mappa",
+  "Map": "Mappa",
+  "shows one piece in the centre and, around it, the pieces it links to or that link to it.": "mostra un pezzo al centro e, intorno, i pezzi a cui rimanda o che rimandano a lui."
 }

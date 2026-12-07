@@ -524,6 +524,8 @@ Flickable {
                     + qsTr("counts how many pieces have each item ticked.")
                     + "<br><b>" + qsTr("Words") + "</b> "
                     + qsTr("counts the words in each piece's text.")
+                    + "<br><b>" + qsTr("Map") + "</b> "
+                    + qsTr("shows one piece in the centre and, around it, the pieces it links to or that link to it.")
             }
         }
 

@@ -305,5 +305,7 @@
   "No links yet. Write [[Note name]] in this note to link another.": "No links yet. Write [[Note name]] in this note to link another.",
   "Click a note to put it in the centre · click the centre to open it": "Click a note to put it in the centre · click the centre to open it",
   "beats": "beats",
-  "map": "map"
+  "map": "map",
+  "Map": "Map",
+  "shows one piece in the centre and, around it, the pieces it links to or that link to it.": "shows one piece in the centre and, around it, the pieces it links to or that link to it."
 }
