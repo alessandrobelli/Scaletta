@@ -6,6 +6,7 @@ What changed in Scaletta, newest first. Scaletta has no numbered release yet, so
 
 ### Added
 
+- The strip shows the other kinds' pieces too. On a quest's strip, a beat that holds notes is drawn in grey, and pointing at it names them after the quests, under the kind's name; a click opens one on its own tab. The strip's colour, moving a piece and stepping between pieces still count only the kind of the tab.
 - Typing `[[` lists the project's notes under the caret, narrowed as the name is typed, as `Ctrl+O` finds them. `↑` and `↓` choose, `Enter` or `Tab` writes the name and closes the link, `Escape` puts the list away. In a link already closed, the name is replaced.
 - A map on the dashboard, beside the numbers: press `map`. One piece sits in the centre, chosen from the part's beats on the left, and around it every piece it links to or that links to it, each with the beat it is on. Clicking one around it puts it in the centre; clicking the centre opens it. The dashboard remembers which of the two it showed last.
 - Links between notes: `[[Note name]]`, or `[[Note name|other words]]`, as Obsidian writes them. They show like a link with their brackets out of sight, pointing at one names the note, and `Ctrl`+click or `Ctrl+Enter` with the caret on it opens the note. A name is found among the notes `Ctrl+O` lists, then beside the note the link is in; a link to a note that is not there says so.

@@ -48,6 +48,47 @@ Item {
         return project && kind >= 0 ? project.pieces(kind, part) : [];
     }
 
+    // The pieces of the other kinds in this part. They are drawn in grey on
+    // their beats and named after this kind's own, so a quest's strip shows
+    // the notes beside it; moving and stepping go through this kind only.
+    readonly property var others: {
+        revision;
+        var found = [];
+        if (!project || kind < 0)
+            return found;
+        var kinds = project.kinds;
+        for (var k = 0; k < kinds.length; ++k) {
+            if (k === kind)
+                continue;
+            var list = project.pieces(k, part);
+            for (var i = 0; i < list.length; ++i) {
+                if (list[i].beat >= 0 && list[i].beat < beats.length)
+                    found.push({ path: list[i].path, title: list[i].title, beat: list[i].beat, kindName: kinds[k].name });
+            }
+        }
+        return found;
+    }
+
+    // What the row under the strip names for a beat: this kind's pieces,
+    // then each other kind's after its name.
+    function rowOn(beat) {
+        var row = [];
+        var own = strip.piecesOn(beat);
+        for (var i = 0; i < own.length; ++i)
+            row.push({ path: own[i].path, title: own[i].title, other: false, heading: false });
+        var lastKind = "";
+        for (var j = 0; j < strip.others.length; ++j) {
+            if (strip.others[j].beat !== beat)
+                continue;
+            if (strip.others[j].kindName !== lastKind) {
+                lastKind = strip.others[j].kindName;
+                row.push({ path: "", title: "· " + lastKind, other: true, heading: true });
+            }
+            row.push({ path: strip.others[j].path, title: strip.others[j].title, other: true, heading: false });
+        }
+        return row;
+    }
+
     // The open piece is where the writer just put it, even before the file
     // on disk says so.
     function beatFor(piece) {
@@ -76,7 +117,12 @@ Item {
             else
                 unplaced += 1;
         }
-        return { beats: perBeat, unplaced: unplaced };
+        var otherBeats = [];
+        for (var o = 0; o < beats.length; ++o)
+            otherBeats.push(0);
+        for (var j = 0; j < others.length; ++j)
+            otherBeats[others[j].beat] += 1;
+        return { beats: perBeat, unplaced: unplaced, others: otherBeats };
     }
 
     // The open piece's beat as the strip shows it.
@@ -180,6 +226,8 @@ Item {
                 required property int index
                 readonly property bool current: index === strip.shownBeat
                 readonly property int count: index < strip.counts.beats.length ? strip.counts.beats[index] : 0
+                readonly property int others: index < strip.counts.others.length ? strip.counts.others[index] : 0
+                objectName: "stripSegment"
 
                 x: index * (strip.segmentWidth + strip.gap)
                 width: strip.segmentWidth
@@ -190,8 +238,11 @@ Item {
                     width: parent.width
                     height: segment.current ? strip.barHeight : strip.restHeight
                     radius: strip.app.scaledSize(3)
-                    color: segment.current || segment.count > 0 ? strip.accent : strip.app.panelColor
-                    opacity: segment.current || segment.count === 0 ? 1 : 0.45
+                    // This kind's pieces in the strip's colour, only other
+                    // kinds' in grey.
+                    color: segment.current || segment.count > 0 ? strip.accent
+                         : segment.others > 0 ? strip.app.mutedColor : strip.app.panelColor
+                    opacity: segment.current || (segment.count === 0 && segment.others === 0) ? 1 : 0.45
 
                     Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                 }
@@ -366,15 +417,21 @@ Item {
             clip: true
             visible: !strip.naming
             boundsBehavior: Flickable.StopAtBounds
-            model: strip.viewed > -2 ? strip.piecesOn(strip.viewed) : []
+            model: strip.viewed > -2 ? strip.rowOn(strip.viewed) : []
 
             delegate: WordButton {
                 required property var modelData
                 app: strip.app
+                objectName: modelData.heading ? "stripOtherKind" : modelData.other ? "stripOther" : "stripPiece"
                 height: pieceList.height
                 maxWidth: strip.app.scaledSize(200)
                 text: modelData.title
                 active: modelData.path === strip.currentPath
+                // The other kinds' names are quieter; their kind's name is
+                // a heading, not a button.
+                restOpacity: modelData.heading ? 0.4 : modelData.other ? 0.5 : 0.7
+                enabled: !modelData.heading
+                activeFocusOnTab: !modelData.heading
                 onClicked: strip.pieceRequested(modelData.path)
             }
         }

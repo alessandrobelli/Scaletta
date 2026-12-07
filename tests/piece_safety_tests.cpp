@@ -856,6 +856,56 @@ private slots:
         QCOMPARE(desk.backend.documentText(), u"Someone knocks.\n"_s);
     }
 
+    // The strip on a quest also shows the notes placed in the same part: in
+    // grey on their beats, and by name after the quests on the beat looked
+    // at. A click on one opens it on its own tab.
+    void theStripShowsTheOtherKindsPieces() {
+        Desk desk;
+        QVERIFY(desk.window);
+        write(desk.f.path(u"Scaletta.md"_s),
+              u"# Test\n\n## Parts\n- Demo: Three acts\n\n## Pieces\n- Quests: Quests\n- Notes: Notes\n\n"
+              "## Checklists\n- Senses: sight, sound\n"_s);
+        write(desk.f.path(u"Notes/Keeper.md"_s), u"---\nbeats:\n  - Demo / Setup\n---\nThe keeper.\n"_s);
+        write(desk.f.path(u"Notes/Pilot.md"_s), u"---\nbeats:\n  - Demo / Resolution\n---\nThe pilot.\n"_s);
+        write(desk.f.path(u"Notes/Bram.md"_s), u"Not placed.\n"_s);
+        desk.backend.project()->refresh();
+        QVERIFY(desk.openQuest());
+
+        // Knock is on Setup, with Keeper there in the other kind.
+        QTRY_COMPARE(desk.named(u"stripPiece"_s).size(), 1);
+        QCOMPARE(desk.named(u"stripPiece"_s).first()->property("text").toString(), u"Knock"_s);
+        QCOMPARE(desk.named(u"stripOtherKind"_s).size(), 1);
+        QCOMPARE(desk.named(u"stripOtherKind"_s).first()->property("text").toString(), u"· Notes"_s);
+        QVERIFY(!desk.named(u"stripOtherKind"_s).first()->isEnabled());
+        QList<QQuickItem *> others = desk.named(u"stripOther"_s);
+        QCOMPARE(others.size(), 1);
+        QCOMPARE(others.first()->property("text").toString(), u"Keeper"_s);
+
+        // The segments count the other kind apart; Bram, on no beat, is in none.
+        QStringList counts;
+        for (QQuickItem *segment : desk.named(u"stripSegment"_s))
+            counts << u"%1/%2"_s.arg(segment->property("count").toInt()).arg(segment->property("others").toInt());
+        QCOMPARE(counts, (QStringList{u"1/1"_s, u"0/0"_s, u"0/1"_s}));
+
+        // Stepping to the next piece stays among the quests.
+        QTest::keyClick(desk.window, Qt::Key_Down, Qt::AltModifier);
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Row"_s);
+        QTest::keyClick(desk.window, Qt::Key_Down, Qt::AltModifier);
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Knock"_s);
+
+        // A click on Keeper opens it, on the Notes tab.
+        QTRY_COMPARE(desk.named(u"stripOther"_s).size(), 1);
+        QQuickItem *keeper = desk.named(u"stripOther"_s).first();
+        QTest::mouseClick(desk.window, Qt::LeftButton, Qt::NoModifier,
+                          keeper->mapToScene(QPointF(keeper->width() / 2, keeper->height() / 2)).toPoint());
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Keeper"_s);
+        QTRY_COMPARE(desk.window->property("kindTab").toInt(), 1);
+        // From there the quests are the other kind.
+        QTRY_COMPARE(desk.named(u"stripOther"_s).size(), 1);
+        QCOMPARE(desk.named(u"stripOther"_s).first()->property("text").toString(), u"Knock"_s);
+        QCOMPARE(desk.named(u"stripOtherKind"_s).first()->property("text").toString(), u"· Quests"_s);
+    }
+
     // Alt+C puts the keyboard on the checklists: arrows walk them, Space
     // ticks, Escape goes back to the text, and no letter lands in it.
     void theChecklistsAreTickedByKey() {

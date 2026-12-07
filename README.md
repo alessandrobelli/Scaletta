@@ -21,7 +21,7 @@ It is built on [Omawrite](https://github.com/omacom/omawrite), the minimal Markd
 
 ![The Write tab: a single column of text](docs/write.png)
 
-**2. Structured writing.** Split your story into *parts* and give each part a *structure*: Hero's Journey, Story Circle, Save the Cat, Kishōtenketsu, Three acts, Narrative Legos, or one you write yourself. The structure shows as a thin strip of segments above the text. The piece you are writing stands taller on its beat. Point at the strip and it names the part, the structure, the beat and the pieces already there; press `move … here` to place the piece, or `+` to start a new one on that beat. When a beat holds more pieces than fit, `‹` and `›` page through them.
+**2. Structured writing.** Split your story into *parts* and give each part a *structure*: Hero's Journey, Story Circle, Save the Cat, Kishōtenketsu, Three acts, Narrative Legos, or one you write yourself. The structure shows as a thin strip of segments above the text. The piece you are writing stands taller on its beat. Point at the strip and it names the part, the structure, the beat and the pieces already there; press `move … here` to place the piece, or `+` to start a new one on that beat. When a beat holds more pieces than fit, `‹` and `›` page through them. The pieces of the other kinds are on the strip too, in grey: on a quest's strip you see which beats hold notes, and pointing at a beat names them after the quests, each one a click away.
 
 **3. The same for every kind of piece.** Quests, letters found in the world, chapters, scenes: each kind gets its own tab and its own folder. You decide the kinds, and how many: when the tabs no longer fit the window they scroll, and Dashboard and Settings stay in view.
 
