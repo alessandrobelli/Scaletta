@@ -6,15 +6,22 @@ What changed in Scaletta, newest first. Scaletta has no numbered release yet, so
 
 ### Added
 
+- Typing `[[` lists the project's notes under the caret, narrowed as the name is typed, as `Ctrl+O` finds them. `↑` and `↓` choose, `Enter` or `Tab` writes the name and closes the link, `Escape` puts the list away. In a link already closed, the name is replaced.
+- A map on the dashboard, beside the numbers: press `map`. One piece sits in the centre, chosen from the part's beats on the left, and around it every piece it links to or that links to it, each with the beat it is on. Clicking one around it puts it in the centre; clicking the centre opens it. The dashboard remembers which of the two it showed last.
 - Links between notes: `[[Note name]]`, or `[[Note name|other words]]`, as Obsidian writes them. They show like a link with their brackets out of sight, pointing at one names the note, and `Ctrl`+click or `Ctrl+Enter` with the caret on it opens the note. A name is found among the notes `Ctrl+O` lists, then beside the note the link is in; a link to a note that is not there says so.
 
 ### Changed
+
+- `Ctrl+1` … `Ctrl+9` go to the words across the top (Write, each kind of piece, Dashboard, Settings), as a browser goes to its tabs, and follow the kinds the project has. The open notes' tabs moved to `Alt+1` … `Alt+9`.
 
 - What belongs on a beat shows without a press: point at a beat and the first line of its note is under the strip. Pressing the beat's name shows the whole note, up to six lines, over the top of the text.
 - The six notes of *Narrative Legos* are written again from Ken Levine's talk, each saying what the talk means by that brick. The brick names are unchanged, so placements stay where they are.
 
 ### Fixed
 
+- The caret no longer disappears after a font is chosen from the font list. Qt hid it when the text moved while the list had the keyboard, and did not show it again.
+- The small mark that shows a save climbs in four equal steps, as the logo does. At its small size, and on a screen with a fractional scale, one step rose more than the next.
+- The line under the strip that says what belongs on a beat opens and folds the whole note when clicked, as the beat's name does.
 - A quoted line (`>`) can be read on every theme. It wore a fixed grey that all but vanished on a mid-toned page; it is now the text's own colour stepped back from the page, in italics as before.
 - The marks of the syntax (`#`, `>`, a list's dash or number, a rule, a code fence) follow the theme in the same way: they still recede, and can be made out on any page.
 - The search match the caret is on is written in dark ink on its bright highlight.

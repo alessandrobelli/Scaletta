@@ -16,6 +16,7 @@
         <file alias="StructurePicker.qml">StructurePicker.qml</file>
         <file alias="PieceHeader.qml">PieceHeader.qml</file>
         <file alias="Dashboard.qml">Dashboard.qml</file>
+        <file alias="LinkMap.qml">LinkMap.qml</file>
         <file alias="SettingsPage.qml">SettingsPage.qml</file>
         <file alias="GuidePage.qml">GuidePage.qml</file>
         <file alias="EditorMutations.js">EditorMutations.js</file>

@@ -393,6 +393,31 @@ private slots:
         QVERIFY(vault.noteNamed(QString()).isEmpty());
     }
 
+    void aNoteLinkBeingTypedIsFound() {
+        const auto typed = [](const QString &text, int position) {
+            const QVariantMap found = MarkdownHighlighter::noteLinkTypedAt(text, position);
+            if (found.isEmpty())
+                return QString();
+            return QStringLiteral("%1-%2 %3 %4").arg(found.value(QStringLiteral("start")).toInt())
+                .arg(found.value(QStringLiteral("end")).toInt())
+                .arg(found.value(QStringLiteral("query")).toString())
+                .arg(found.value(QStringLiteral("closed")).toBool() ? QStringLiteral("closed") : QStringLiteral("open"));
+        };
+        QCOMPARE(typed(QStringLiteral("Ask [[Ro"), 8), QStringLiteral("6-8 Ro open"));
+        QCOMPARE(typed(QStringLiteral("Ask [["), 6), QStringLiteral("6-6  open"));
+        // In a closed link the whole name is replaced.
+        QCOMPARE(typed(QStringLiteral("Ask [[Row]] x"), 7), QStringLiteral("6-9 R closed"));
+        QCOMPARE(typed(QStringLiteral("Ask [[Row|him]]"), 8), QStringLiteral("6-9 Ro closed"));
+        // A later link does not close this one.
+        QCOMPARE(typed(QStringLiteral("[[Ro and [[Me]]"), 4), QStringLiteral("2-4 Ro open"));
+        // Not past the link, not in its heading or shown words, not in code.
+        QVERIFY(typed(QStringLiteral("Ask [[Row]] x"), 11).isEmpty());
+        QVERIFY(typed(QStringLiteral("[[Row#He"), 8).isEmpty());
+        QVERIFY(typed(QStringLiteral("[[Row|hi"), 8).isEmpty());
+        QVERIFY(typed(QStringLiteral("`[[Ro`"), 5).isEmpty());
+        QVERIFY(typed(QStringLiteral("no link"), 3).isEmpty());
+    }
+
     void aNoteLinkNamesItsNote() {
         const QString text = QStringLiteral("See [[Keeper - Trims the wick]] and [[Pilot|the old man]].");
         QCOMPARE(MarkdownHighlighter::noteLinkAt(text, 10), QStringLiteral("Keeper - Trims the wick"));

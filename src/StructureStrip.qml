@@ -515,5 +515,14 @@ Item {
         opacity: 0.8
         font.family: "IBM Plex Mono"
         font.pixelSize: strip.app.scaledSize(11)
+
+        // The line itself opens and folds the note, as the beat's name does.
+        MouseArea {
+            objectName: "stripNoteArea"
+            anchors.fill: parent
+            enabled: beatNote.onBeat && beatNote.visible
+            cursorShape: Qt.PointingHandCursor
+            onClicked: strip.refShown = !strip.refShown
+        }
     }
 }

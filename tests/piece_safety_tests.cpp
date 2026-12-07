@@ -583,6 +583,249 @@ private slots:
         QCOMPARE(desk.window->property("docTitle").toString(), u"Knock"_s);
     }
 
+    // Choosing a font gives the keyboard back to the text with its caret
+    // showing, where it was.
+    void theCaretComesBackAfterAFontIsChosen() {
+        for (const bool piece : {true, false}) {
+            Desk desk;
+            QVERIFY(desk.window);
+            if (piece) {
+                QVERIFY(desk.openQuest());
+            } else {
+                QMetaObject::invokeMethod(desk.window, "openInTab",
+                                          Q_ARG(QVariant, desk.f.path(u"Quests/Row.md"_s)),
+                                          Q_ARG(QVariant, true), Q_ARG(QVariant, false));
+            }
+            QQuickItem *editor = nullptr;
+            QTRY_VERIFY(editor = qobject_cast<QQuickItem *>(desk.focused()));
+            QCOMPARE(editor->objectName(), u"sourceEditor"_s);
+            editor->setProperty("cursorPosition", 4);
+
+            QObject *picker = desk.window->findChild<QObject *>(u"fontPicker"_s);
+            QVERIFY(picker);
+            const QStringList fonts = picker->property("fonts").toStringList();
+            const QString current = desk.backend.editorFont();
+            QString other;
+            for (const QString &font : fonts) {
+                if (font != current) {
+                    other = font;
+                    break;
+                }
+            }
+            QVERIFY2(!other.isEmpty(), "needs a second font");
+            QMetaObject::invokeMethod(picker, "open");
+            QTRY_VERIFY(picker->property("opened").toBool());
+            QMetaObject::invokeMethod(picker, "choose", Q_ARG(QVariant, other));
+            QTRY_VERIFY(!picker->property("visible").toBool());
+            QCOMPARE(desk.backend.editorFont(), other);
+
+            QTRY_VERIFY2(editor->hasActiveFocus(), qPrintable(desk.focused() ? desk.focused()->objectName() : u"nothing"_s));
+            QVERIFY(editor->property("cursorVisible").toBool());
+            QCOMPARE(editor->property("cursorPosition").toInt(), 4);
+            QQuickItem *caret = nullptr;
+            for (QQuickItem *child : editor->childItems()) {
+                if (child->width() == 1 && child->height() > 0 && child != editor)
+                    caret = child;
+            }
+            QVERIFY2(caret, "no caret item");
+            QTRY_VERIFY(caret->isVisible() && caret->opacity() > 0);
+            const QRectF where = editor->property("cursorRectangle").toRectF();
+            QVERIFY(where.height() > 0);
+            QCOMPARE(caret->x(), where.x());
+            QCOMPARE(caret->height(), where.height());
+            // And typing lands at the caret.
+            QTest::keyClick(desk.window, Qt::Key_X);
+            QVERIFY2(desk.backend.documentText().mid(4, 1) == u"x"_s, qPrintable(desk.backend.documentText()));
+        }
+    }
+
+    // The mark's four steps are the same width and climb by the same height
+    // at every size, as in the logo, also at sizes that do not divide by four.
+    void theStepsClimbEvenly() {
+        QQmlEngine engine;
+        QQmlComponent component(&engine, QUrl::fromLocalFile(QFINDTESTDATA("../src/StepsMark.qml")));
+        for (const int size : {10, 13, 14, 16, 44}) {
+            QScopedPointer<QObject> object(component.create());
+            QVERIFY2(object, qPrintable(component.errorString()));
+            auto *mark = qobject_cast<QQuickItem *>(object.data());
+            mark->setSize(QSizeF(size, size));
+            QList<QQuickItem *> steps;
+            for (QQuickItem *child : mark->childItems()) {
+                for (QQuickItem *step : child->childItems()) {
+                    if (step->objectName() == u"step"_s)
+                        steps.append(step);
+                }
+            }
+            QCOMPARE(steps.size(), 4);
+            std::sort(steps.begin(), steps.end(), [](QQuickItem *a, QQuickItem *b) { return a->x() < b->x(); });
+            const qreal unit = steps.first()->width();
+            QVERIFY(unit >= 1);
+            for (int i = 0; i < 4; ++i) {
+                QCOMPARE(steps.at(i)->width(), unit);
+                QCOMPARE(steps.at(i)->height(), unit * (i + 1));
+                QCOMPARE(steps.at(i)->x(), steps.first()->x() + unit * i);
+                // Standing on one floor, inside the mark.
+                QCOMPARE(steps.at(i)->y() + steps.at(i)->height(), steps.first()->y() + steps.first()->height());
+                QVERIFY(steps.at(i)->x() >= 0 && steps.at(i)->x() + unit <= size);
+                QVERIFY(steps.at(i)->y() >= 0);
+            }
+        }
+    }
+
+    // Ctrl and a digit go to the words across the top, as a browser goes to
+    // its tabs, following the kinds the project has; Alt and a digit go to
+    // the open notes' tabs.
+    void theDigitsGoToTheViewsAndTheTabs() {
+        Desk desk;
+        QVERIFY(desk.window);
+        QVERIFY(desk.openQuest());
+        const auto page = [&] { return desk.window->property("page").toString(); };
+
+        // Write, Quests, Dashboard, Settings.
+        QTest::keyClick(desk.window, Qt::Key_3, Qt::ControlModifier);
+        QTRY_COMPARE(page(), u"dashboard"_s);
+        QTest::keyClick(desk.window, Qt::Key_4, Qt::ControlModifier);
+        QTRY_COMPARE(page(), u"settings"_s);
+        QTest::keyClick(desk.window, Qt::Key_2, Qt::ControlModifier);
+        QTRY_COMPARE(page(), u"doc"_s);
+        QTRY_COMPARE(desk.window->property("docKind").toInt(), 0);
+        QTest::keyClick(desk.window, Qt::Key_1, Qt::ControlModifier);
+        QTRY_COMPARE(desk.window->property("docKind").toInt(), -1);
+        // A digit past the last view does nothing, and types nothing.
+        const QString before = desk.backend.documentText();
+        QTest::keyClick(desk.window, Qt::Key_7, Qt::ControlModifier);
+        QTest::qWait(50);
+        QCOMPARE(desk.backend.documentText(), before);
+
+        // A new kind takes its place before the dashboard.
+        QVERIFY(desk.backend.project()->addKindFor(u"Letters"_s, u"Letters"_s));
+        QTest::keyClick(desk.window, Qt::Key_4, Qt::ControlModifier);
+        QTRY_COMPARE(page(), u"dashboard"_s);
+        QTest::keyClick(desk.window, Qt::Key_5, Qt::ControlModifier);
+        QTRY_COMPARE(page(), u"settings"_s);
+
+        // The open notes' tabs.
+        QVERIFY(desk.openQuest());
+        QMetaObject::invokeMethod(desk.window, "openInTab", Q_ARG(QVariant, desk.f.path(u"Quests/Row.md"_s)),
+                                  Q_ARG(QVariant, false), Q_ARG(QVariant, false));
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Row"_s);
+        QTRY_VERIFY(desk.backend.vault()->tabs().size() >= 2);
+        const int knock = desk.backend.vault()->indexOfTab(desk.quest);
+        QVERIFY(knock >= 0 && knock < 8);
+        QTest::keyClick(desk.window, Qt::Key(Qt::Key_1 + knock), Qt::AltModifier);
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Knock"_s);
+        QTest::keyClick(desk.window, Qt::Key_9, Qt::AltModifier);
+        QTRY_COMPARE(desk.window->property("docTitle").toString(),
+                     QFileInfo(desk.backend.vault()->tabs().last()).completeBaseName());
+    }
+
+    // Typing [[ offers the project's notes; Enter writes the name and
+    // closes the link, Escape puts the list away and types nothing.
+    void aLinkIsCompletedFromTheProjectsNotes() {
+        Desk desk;
+        QVERIFY(desk.window);
+        QVERIFY(desk.openQuest());
+        QQuickItem *editor = nullptr;
+        QTRY_VERIFY(editor = qobject_cast<QQuickItem *>(desk.focused()));
+        editor->setProperty("cursorPosition", 15);
+
+        const auto type = [&](const char *text) {
+            for (const char *c = text; *c; ++c)
+                QTest::keyClick(desk.window, *c);
+        };
+        type(" [[");
+        QTRY_COMPARE(desk.named(u"linkCompletion"_s).size(), 1);
+        for (QQuickItem *item : desk.named(u"linkChoice"_s))
+            QVERIFY(item->property("text").toString() != u"Scaletta"_s);
+        type("r");
+        QTRY_COMPARE(desk.named(u"linkCompletion"_s).size(), 1);
+        QStringList offered;
+        for (QQuickItem *item : desk.named(u"linkChoice"_s))
+            offered.append(item->property("text").toString());
+        QVERIFY2(offered.contains(u"Row"_s), qPrintable(offered.join(u", "_s)));
+        // Not the note being written in, nor the project's settings.
+        QVERIFY(!offered.contains(u"Knock"_s));
+        QVERIFY(!offered.contains(u"Scaletta"_s));
+        QTest::keyClick(desk.window, Qt::Key_Return);
+        QTRY_COMPARE(desk.backend.documentText(), u"Someone knocks. [[Row]]\n"_s);
+        QCOMPARE(editor->property("cursorPosition").toInt(), 23);
+        QTRY_VERIFY(desk.named(u"linkCompletion"_s).isEmpty());
+
+        // Escape: the list goes, the text stays as typed.
+        type(" [[");
+        QTRY_COMPARE(desk.named(u"linkCompletion"_s).size(), 1);
+        QTest::keyClick(desk.window, Qt::Key_Escape);
+        QTRY_VERIFY(desk.named(u"linkCompletion"_s).isEmpty());
+        QCOMPARE(desk.backend.documentText(), u"Someone knocks. [[Row]] [[\n"_s);
+        // Enter is a new line again while the list is away.
+        QTest::keyClick(desk.window, Qt::Key_Return);
+        QTRY_VERIFY(desk.backend.documentText().startsWith(u"Someone knocks. [[Row]] [[\n"_s));
+
+        // In a closed link, the name is replaced and the caret goes past it.
+        desk.backend.loadDocumentText(u"Ask [[Ro]] now.\n"_s);
+        editor->setProperty("cursorPosition", 8);
+        QTRY_COMPARE(desk.named(u"linkCompletion"_s).size(), 1);
+        QTest::keyClick(desk.window, Qt::Key_Tab);
+        QTRY_COMPARE(desk.backend.documentText(), u"Ask [[Row]] now.\n"_s);
+        QCOMPARE(editor->property("cursorPosition").toInt(), 11);
+    }
+
+    // The dashboard's map: a piece in the centre and the pieces it links to
+    // or that link to it around it. Clicking one around puts it in the
+    // centre, clicking the centre opens it, and the view is remembered.
+    void theMapShowsThePiecesLinkedTogether() {
+        Desk desk;
+        QVERIFY(desk.window);
+        write(desk.quest, u"---\nbeats:\n  - Demo / Setup\n---\nAsk [[Row]] about it.\n"_s);
+        write(desk.f.path(u"Quests/Row.md"_s), u"---\nbeats:\n  - Demo / Climax\n---\nOut past the buoy.\n"_s);
+        write(desk.f.path(u"Quests/Buoy.md"_s), u"The buoy, see [[Row]].\n"_s);
+        desk.backend.project()->refresh();
+        QMetaObject::invokeMethod(desk.window, "showPage", Q_ARG(QVariant, u"dashboard"_s));
+        QTRY_COMPARE(desk.named(u"dashMap"_s).size(), 1);
+        QCOMPARE(desk.backend.dashboardView(), u"beats"_s);
+        QVERIFY(!desk.named(u"structurePanel"_s).isEmpty());
+
+        QQuickItem *mapWord = desk.named(u"dashMap"_s).first();
+        QTest::mouseClick(desk.window, Qt::LeftButton, Qt::NoModifier,
+                          mapWord->mapToScene(QPointF(mapWord->width() / 2, mapWord->height() / 2)).toPoint());
+        QTRY_COMPARE(desk.backend.dashboardView(), u"map"_s);
+        QCOMPARE(QSettings().value(u"dashboard/view"_s).toString(), u"map"_s);
+        QTRY_VERIFY(desk.named(u"structurePanel"_s).isEmpty());
+
+        // A placed piece with links starts in the centre.
+        QTRY_COMPARE(desk.named(u"mapCentre"_s).size(), 1);
+        QQuickItem *centre = desk.named(u"mapCentre"_s).first();
+        QCOMPARE(centre->property("title").toString(), u"Knock"_s);
+        QList<QQuickItem *> around = desk.named(u"mapNeighbour"_s);
+        QCOMPARE(around.size(), 1);
+        QCOMPARE(around.first()->property("title").toString(), u"Row"_s);
+
+        // Row has Knock linking to it, and Buoy, which is on no beat.
+        const auto clickOn = [&](QQuickItem *item) {
+            QQuickItem *area = nullptr;
+            for (QQuickItem *child : item->childItems()) {
+                if (QString::fromLatin1(child->metaObject()->className()).startsWith(u"QQuickMouseArea"_s))
+                    area = child;
+            }
+            QVERIFY(area);
+            QTest::mouseClick(desk.window, Qt::LeftButton, Qt::NoModifier,
+                              area->mapToScene(QPointF(area->width() / 2, area->height() / 2)).toPoint());
+        };
+        clickOn(around.first());
+        QTRY_COMPARE(centre->property("title").toString(), u"Row"_s);
+        QTRY_COMPARE(desk.named(u"mapNeighbour"_s).size(), 2);
+        QStringList titles;
+        for (QQuickItem *item : desk.named(u"mapNeighbour"_s))
+            titles.append(item->property("title").toString());
+        titles.sort();
+        QCOMPARE(titles, (QStringList{u"Buoy"_s, u"Knock"_s}));
+
+        // The centre opens.
+        clickOn(centre->parentItem());
+        QTRY_COMPARE(desk.window->property("page").toString(), u"doc"_s);
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Row"_s);
+    }
+
     // What belongs on a beat is said under the strip whenever the beat is
     // looked at: one line of it, and all of it once the beat's name is pressed.
     void aBeatSaysWhatBelongsOnIt() {
@@ -601,9 +844,16 @@ private slots:
         QCOMPARE(note->property("text").toString(), u"Obstacles grow until the worst moment."_s);
         QCOMPARE(note->property("maximumLineCount").toInt(), 1);
 
-        QVERIFY(strip->setProperty("refShown", true));
+        // A click on the line shows all of the note, and another folds it.
+        const QPoint onNote = note->mapToScene(QPointF(10, note->height() / 2)).toPoint();
+        QTest::mouseClick(desk.window, Qt::LeftButton, Qt::NoModifier, onNote);
+        QTRY_VERIFY(strip->property("refShown").toBool());
         QCOMPARE(note->property("maximumLineCount").toInt(), 6);
         QCOMPARE(note->property("text").toString(), u"Obstacles grow until the worst moment."_s);
+        QTest::mouseClick(desk.window, Qt::LeftButton, Qt::NoModifier, onNote);
+        QTRY_VERIFY(!strip->property("refShown").toBool());
+        // The click went to the line, not to the text below it.
+        QCOMPARE(desk.backend.documentText(), u"Someone knocks.\n"_s);
     }
 
     // Alt+C puts the keyboard on the checklists: arrows walk them, Space

@@ -27,7 +27,7 @@ It is built on [Omawrite](https://github.com/omacom/omawrite), the minimal Markd
 
 **4. Checklists under the title.** Things you want to keep an eye on in every piece, such as which senses a scene uses or which ending a quest pushes towards. They are toggles that only show when you point at the title or press `Alt+C`; away from it, the ticked ones stay as faint words.
 
-**5. A dashboard that builds itself.** How many pieces sit on each beat, how often each checklist item is ticked, how many words each piece has. One number and one chart per panel.
+**5. A dashboard that builds itself.** How many pieces sit on each beat, how often each checklist item is ticked, how many words each piece has. One number and one chart per panel. Press `map` for the links instead: one piece in the centre, chosen from the beats on the left, and around it every piece it links to or that links to it, each with the beat it is on. Click one around it to put it in the centre, and the centre to open it.
 
 ![The dashboard: pieces per beat, checklist counts, words per piece](docs/dashboard.png)
 
@@ -59,7 +59,7 @@ ending:
 Someone knocks at the door that only opens at low tide.
 ```
 
-A note can point to another with `[[Note name]]`, or `[[Note name|other words]]` to show other words, as in Obsidian. The brackets stay out of sight until the caret is on them, and `Ctrl`+click or `Ctrl+Enter` opens the note. A star's note can list its passions this way, each passion being a note of its own on the Passion brick.
+A note can point to another with `[[Note name]]`, or `[[Note name|other words]]` to show other words, as in Obsidian. Typing `[[` lists the project's notes under the caret, narrowed as you type; `↑`/`↓` choose, `Enter` or `Tab` writes the name and closes the link, `Escape` puts the list away. The brackets stay out of sight until the caret is on them, and `Ctrl`+click or `Ctrl+Enter` opens the note. A star's note can list its passions this way, each passion being a note of its own on the Passion brick.
 
 While you write a piece, its frontmatter is kept out of sight. Scaletta only ever rewrites the lines of the key it sets; every other line of your frontmatter, and all of your text, is saved back byte for byte. Press `fields` next to the title to see and edit the frontmatter as text.
 
@@ -78,7 +78,7 @@ A placement is stored as `Part / Beat name`, so swapping a part's structure neve
 | Three acts | 3 |
 | Narrative Legos | 6 |
 
-Structures are there to consult, never to fill in for you. Point at a beat and the first line of what belongs on it shows under the strip; press the beat's name to read all of it. The names of the built-in structures and of their beats are the same in every language, because a placement is stored by name; what each beat is for is translated.
+Structures are there to consult, never to fill in for you. Point at a beat and the first line of what belongs on it shows under the strip; press that line, or the beat's name, to read all of it. The names of the built-in structures and of their beats are the same in every language, because a placement is stored by name; what each beat is for is translated.
 
 *Narrative Legos* is not a timeline but a set of bricks, after [Ken Levine's GDC 2014 talk](https://www.youtube.com/watch?v=58FWUkA8y2Q): stars, their passions, the deeds that move them, the friction between stars, a star's regard for the player, and the payoff. Each brick's note says what the talk means by it. The brick names past "star" and "passion" are this app's own shorthand: *friction* is the talk's zero-sum game, *regard* its macro passion, *payoff* what a star gives when that crosses a mark.
 
@@ -120,7 +120,8 @@ Everything from Omawrite, plus:
 
 | Key | What |
 | --- | --- |
-| `Alt+1` … `Alt+9` | Go to a view: Write, each kind of piece, Dashboard, Settings. With more than nine views, `Alt+8` and `Alt+9` are Dashboard and Settings |
+| `Ctrl+1` … `Ctrl+9` | Go to a view, as a browser goes to a tab: Write, each kind of piece, Dashboard, Settings. With more than nine views, `Ctrl+8` and `Ctrl+9` are Dashboard and Settings |
+| `Alt+1` … `Alt+9` | Go to an open note's tab (`Alt+9` is the last) |
 | `Escape` | Back to the text from the dashboard, the settings or the guide; in a settings field, undo what was typed |
 | `Tab`, then `Enter` | Reach and press the words on the settings, guide and dashboard pages |
 | `Alt+←` / `Alt+→` | Move the open piece one beat back or forward along the strip; past the last beat it is off the structure. The words under the strip show for a moment, to say where it is now |

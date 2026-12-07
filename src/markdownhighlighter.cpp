@@ -781,6 +781,46 @@ QString MarkdownHighlighter::noteLinkAt(const QString &text, int position) {
     return {};
 }
 
+QVariantMap MarkdownHighlighter::noteLinkTypedAt(const QString &text, int position) {
+    if (position < 2 || position > text.length())
+        return {};
+    const int open = text.lastIndexOf(QLatin1String("[["), position - 2);
+    if (open < 0)
+        return {};
+    const int start = open + 2;
+    static const QString stops = QStringLiteral("[]|#\n");
+    for (int i = start; i < position; ++i) {
+        if (stops.contains(text.at(i)))
+            return {};
+    }
+    // Inside `code` nothing is a link.
+    for (const Span &code : codeSpans(text)) {
+        if (open >= code.start && open < code.start + code.length)
+            return {};
+    }
+    // Closed already when "]]" follows on the line before another "[":
+    // then the whole name is replaced, else only what is typed.
+    int end = position;
+    bool closed = false;
+    for (int i = position; i < text.length(); ++i) {
+        const QChar c = text.at(i);
+        if (c == QLatin1Char(']') || c == QLatin1Char('|') || c == QLatin1Char('#')) {
+            const int close = text.indexOf(QLatin1String("]]"), i);
+            const int next = text.indexOf(QLatin1Char('['), i);
+            closed = close >= 0 && (next < 0 || next > close);
+            if (closed)
+                end = i;
+            break;
+        }
+        if (c == QLatin1Char('['))
+            break;
+    }
+    return {{QStringLiteral("start"), start},
+            {QStringLiteral("end"), end},
+            {QStringLiteral("query"), text.mid(start, position - start)},
+            {QStringLiteral("closed"), closed}};
+}
+
 QString MarkdownHighlighter::linkUrlAt(const QString &text, int position) {
     if (position < 0 || position >= text.length())
         return {};

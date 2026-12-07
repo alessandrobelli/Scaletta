@@ -2,6 +2,7 @@
 
 #include "backend.h"
 #include "frontmatter.h"
+#include "markdownhighlighter.h"
 
 #include <QDateTime>
 #include <QCoreApplication>
@@ -450,6 +451,9 @@ struct Project::Private {
         QStringList beats;
         // Counted when the dashboard asks, not at every reading: -1 until then.
         int words = -1;
+        // The names in its [[links]], read when the map asks.
+        QStringList links;
+        bool linksRead = false;
     };
 
     Project *q;
@@ -1794,6 +1798,111 @@ QVariantList Project::wordCounts() const {
             list.append(QVariantMap{{QStringLiteral("title"), piece.title},
                                     {QStringLiteral("words"), piece.words}});
         }
+    }
+    return list;
+}
+
+QStringList Project::noteLinksIn(const QString &text) {
+    QStringList names;
+    if (!text.contains(QLatin1String("[[")))
+        return names;
+    QString fence;
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    for (const QString &line : lines) {
+        const QString trimmed = line.trimmed();
+        // A fence closes with the same mark it opened with.
+        const QString mark = trimmed.left(3);
+        if (mark == QLatin1String("```") || mark == QLatin1String("~~~")) {
+            if (fence.isEmpty())
+                fence = mark;
+            else if (fence == mark)
+                fence.clear();
+            continue;
+        }
+        if (!fence.isEmpty() || !line.contains(QLatin1String("[[")))
+            continue;
+        const QList<MarkdownHighlighter::InlineMarkup> markup = MarkdownHighlighter::inlineMarkup(line);
+        for (const auto &item : markup) {
+            if (item.kind != MarkdownHighlighter::InlineKind::NoteLink)
+                continue;
+            const QString name = line.mid(item.destination.start, item.destination.length)
+                                     .section(QLatin1Char('#'), 0, 0).trimmed();
+            bool known = false;
+            for (const QString &other : std::as_const(names))
+                known = known || other.compare(name, Qt::CaseInsensitive) == 0;
+            if (!name.isEmpty() && !known)
+                names.append(name);
+        }
+    }
+    return names;
+}
+
+QVariantList Project::linkMap(int part) const {
+    QStringList steps;
+    if (part >= 0 && part < d->parts.size())
+        steps = beatNames(d->parts.at(part).structure);
+    const QDir root(m_folder);
+
+    struct Entry {
+        Private::Piece *piece;
+        QString stem;    // relative to the project, without ".md", lower case
+        QString folder;  // absolute
+    };
+    QList<Entry> entries;
+    for (QList<Private::Piece> &ofKind : d->pieces) {
+        for (Private::Piece &piece : ofKind) {
+            if (!piece.linksRead) {
+                // Read once for as long as the file stays as it is, as the
+                // words are; the words come along, being in the same text.
+                QByteArray bytes;
+                const QString body = readFile(piece.path, &bytes)
+                    ? Frontmatter::split(QString::fromUtf8(bytes)).body : QString();
+                piece.links = noteLinksIn(body);
+                piece.linksRead = true;
+                if (piece.words < 0)
+                    piece.words = Backend::countWords(body);
+                const auto known = d->cache.find(piece.path);
+                if (known != d->cache.end()) {
+                    known->piece.links = piece.links;
+                    known->piece.linksRead = true;
+                    known->piece.words = piece.words;
+                }
+            }
+            QString stem = root.relativeFilePath(piece.path);
+            stem = stem.left(stem.lastIndexOf(QLatin1Char('.'))).toLower();
+            entries.append({&piece, stem, QFileInfo(piece.path).absolutePath()});
+        }
+    }
+
+    QVariantList list;
+    for (int i = 0; i < entries.size(); ++i) {
+        const Private::Piece &piece = *entries.at(i).piece;
+        QVariantList links;
+        for (QString name : piece.links) {
+            name = QDir::fromNativeSeparators(name).toLower();
+            if (name.endsWith(QLatin1String(".md")))
+                name.chop(3);
+            while (name.startsWith(QLatin1Char('/')))
+                name.remove(0, 1);
+            int found = -1;
+            for (int j = 0; j < entries.size(); ++j) {
+                const QString &stem = entries.at(j).stem;
+                if (stem != name && !stem.endsWith(QLatin1Char('/') + name))
+                    continue;
+                if (found < 0 || entries.at(j).folder == entries.at(i).folder)
+                    found = j;
+                if (entries.at(j).folder == entries.at(i).folder)
+                    break;
+            }
+            if (found >= 0 && found != i && !links.contains(found))
+                links.append(found);
+        }
+        const int beat = d->beatOf(piece.beats, part);
+        list.append(QVariantMap{{QStringLiteral("path"), piece.path},
+                                {QStringLiteral("title"), piece.title},
+                                {QStringLiteral("beat"), beat},
+                                {QStringLiteral("step"), beat >= 0 && beat < steps.size() ? steps.at(beat) : QString()},
+                                {QStringLiteral("links"), links}});
     }
     return list;
 }

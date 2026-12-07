@@ -41,6 +41,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString themeSelectionForeground READ themeSelectionForeground NOTIFY themeColorsChanged)
     Q_PROPERTY(QString themePanelBackground READ themePanelBackground NOTIFY themeColorsChanged)
     Q_PROPERTY(QString editorFont READ editorFont WRITE setEditorFont NOTIFY editorFontChanged)
+    // The dashboard's view, "beats" or "map", kept between sessions.
+    Q_PROPERTY(QString dashboardView READ dashboardView WRITE setDashboardView NOTIFY dashboardViewChanged)
     Q_PROPERTY(QStringList availableFonts READ availableFonts CONSTANT)
     // The optional notes folder and its tabs.
     Q_PROPERTY(Vault *vault READ vault CONSTANT)
@@ -120,6 +122,8 @@ public:
     QString themePanelBackground() const { return m_themePanelBackground; }
     QString themeSelectionForeground() const { return m_themeSelectionForeground; }
     QString editorFont() const { return m_editorFont; }
+    QString dashboardView() const;
+    void setDashboardView(const QString &view);
     void setEditorFont(const QString &family);
     QStringList availableFonts() const;
     static QString defaultEditorFont();
@@ -168,6 +172,10 @@ public:
     Q_INVOKABLE QString linkUrlAt(int position) const;
     // The name in the [[Note]] link at a position of the text, or empty.
     Q_INVOKABLE QString noteLinkAt(int position) const;
+    // The [[link]] name being typed at a position, as
+    // MarkdownHighlighter::noteLinkTypedAt gives it but in document
+    // positions, or an empty map.
+    Q_INVOKABLE QVariantMap noteLinkTypedAt(int position) const;
     Q_INVOKABLE QVariantMap emphasisSpanAt(int position, const QString &marker) const;
     Q_INVOKABLE int cursorPositionStep(int position, int direction) const;
     Q_INVOKABLE void setSearchHighlight(const QString &query, int currentMatchStart);
@@ -200,6 +208,7 @@ signals:
     void textScaleChanged();
     void themeColorsChanged();
     void editorFontChanged();
+    void dashboardViewChanged();
     void pieceChanged();
     void showFieldsChanged();
     void stripColorChanged();

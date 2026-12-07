@@ -155,6 +155,17 @@ public:
     // One entry per piece, kind by kind: `title`, `words` (in the body,
     // frontmatter left out).
     Q_INVOKABLE QVariantList wordCounts() const;
+    // The pieces and the [[links]] between them, for the dashboard's map.
+    // One entry per piece, kind by kind: `path`, `title`, `beat` (on this
+    // part, or -1), `step` (that beat's name, or empty), `links` (indices
+    // into this list of the pieces its text links to). A link is matched to
+    // a piece by its file name, or by the folders and file name, capitals
+    // aside; of two pieces with one name, the one beside the linking piece.
+    // Links to anything that is not a piece are left out.
+    Q_INVOKABLE QVariantList linkMap(int part) const;
+    // The note names in a text's [[links]], outside fenced code, in order
+    // and once each. "[[Name#Heading]]" and "[[Name|shown]]" give "Name".
+    static QStringList noteLinksIn(const QString &text);
 
     // The beat names of a structure note's text.
     static QStringList beatNamesIn(const QString &text);

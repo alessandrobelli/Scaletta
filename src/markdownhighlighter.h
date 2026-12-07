@@ -2,6 +2,7 @@
 
 #include <QRegularExpression>
 #include <QSyntaxHighlighter>
+#include <QVariantMap>
 #include <QTextCharFormat>
 #include <QTextCursor>
 
@@ -47,6 +48,11 @@ public:
     // The note a [[Name]] or [[Name|shown]] link names, when the position is
     // on the link or against either end of it. Empty otherwise.
     static QString noteLinkAt(const QString &text, int position);
+    // While a [[link]]'s name is being typed at `position`: `start` and
+    // `end` of the name (the end reaching past the caret when the link is
+    // already closed), `query` (the name up to the caret) and `closed`.
+    // Empty when the position is not in a link's name, or is in code.
+    static QVariantMap noteLinkTypedAt(const QString &text, int position);
 
     // Inline code spans, backticks included.
     static QList<Span> codeSpans(const QString &text);

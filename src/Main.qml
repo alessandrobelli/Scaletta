@@ -910,25 +910,26 @@ ApplicationWindow {
         onActivated: win.cycleTab(-1)
     }
 
+    // The open notes' tabs. Always taken, so a digit held with Alt is not
+    // typed into the text where there are no tabs.
     Instantiator {
         model: 9
         delegate: Shortcut {
             required property int index
-            enabled: vault.enabled
-            sequence: "Ctrl+" + (index + 1)
-            // Ctrl+9 is the last tab, as in a browser.
-            onActivated: win.activateTab(index === 8 ? vault.tabs.length - 1 : index)
+            sequence: "Alt+" + (index + 1)
+            // Alt+9 is the last tab, as Ctrl+9 is in a browser.
+            onActivated: if (vault.enabled) win.activateTab(index === 8 ? vault.tabs.length - 1 : index)
         }
     }
 
-    // Alt+1 is plain writing, and the tabs after it follow in order.
+    // The words across the top, as a browser's tabs: Ctrl+1 is plain
+    // writing, and the kinds of piece, the dashboard and the settings
+    // follow in order, whatever kinds the project has now.
     Instantiator {
         model: 9
         delegate: Shortcut {
             required property int index
-            // Always taken, so a number past the last tab is not typed
-            // into the text instead.
-            sequence: "Alt+" + (index + 1)
+            sequence: "Ctrl+" + (index + 1)
             onActivated: {
                 var tabs = win.modeTabs;
                 // With more tabs than digits, the last two digits are the
@@ -1448,7 +1449,14 @@ ApplicationWindow {
                 cursorDelegate: Rectangle {
                     width: 1
                     color: win.textColor
+                    Component.onCompleted: editor.caretItem = this
                 }
+                // Qt hides the caret when the text moves while the editor
+                // does not have the keyboard, as when a font is chosen from
+                // the list, and does not show it again when the keyboard
+                // comes back (Qt 6.12). So it is shown here.
+                property Item caretItem: null
+                onCursorVisibleChanged: if (cursorVisible && caretItem) caretItem.visible = true
                 onCursorRectangleChanged: editorFlick.ensureCursorVisible()
                 onCursorPositionChanged: backend.setCaretPosition(cursorPosition)
                 onFontChanged: backend.documentFontChanged()
@@ -1724,6 +1732,24 @@ ApplicationWindow {
 
                 Keys.priority: Keys.BeforeItem
                 Keys.onPressed: function(event) {
+                    if (linkCompleting && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                        if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
+                            var step = event.key === Qt.Key_Down ? 1 : -1;
+                            linkChoice = (linkChoice + step + linkChoices.length) % linkChoices.length;
+                            event.accepted = true;
+                            return;
+                        }
+                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Tab) {
+                            chooseLink(linkChoice);
+                            event.accepted = true;
+                            return;
+                        }
+                        if (event.key === Qt.Key_Escape) {
+                            linkDismissedAt = linkTyping.start;
+                            event.accepted = true;
+                            return;
+                        }
+                    }
                     var pasteKey = (event.key === Qt.Key_V)
                         && (event.modifiers & Qt.ControlModifier)
                         && !(event.modifiers & (Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier));
@@ -1770,6 +1796,80 @@ ApplicationWindow {
                     }
                 }
 
+                // The notes a [[link]] being typed could name, under the
+                // caret, or over it near the bottom of the window.
+                Rectangle {
+                    id: linkPopup
+                    objectName: "linkCompletion"
+                    visible: editor.linkCompleting
+                    z: 30
+                    readonly property rect start: editor.linkTyping
+                        ? editor.positionToRectangle(Math.max(0, editor.linkTyping.start - 2)) : Qt.rect(0, 0, 0, 0)
+                    readonly property real below: editor.cursorRectangle.y + editor.cursorRectangle.height + win.scaledSize(6)
+                    readonly property bool above: editor.y + below + height - editorFlick.contentY > editorFlick.height
+                        && editor.cursorRectangle.y - height - win.scaledSize(6) >= 0
+                    x: Math.max(0, Math.min(start.x, editor.width - width))
+                    y: above ? editor.cursorRectangle.y - height - win.scaledSize(6) : below
+                    width: Math.min(editor.width, win.scaledSize(360))
+                    height: linkColumn.height + win.scaledSize(12)
+                    radius: win.scaledSize(8)
+                    color: win.panelColor
+
+                    Column {
+                        id: linkColumn
+                        x: win.scaledSize(6)
+                        y: win.scaledSize(6)
+                        width: parent.width - win.scaledSize(12)
+
+                        Repeater {
+                            model: editor.linkChoices
+
+                            Rectangle {
+                                id: linkRow
+                                required property int index
+                                required property var modelData
+                                width: linkColumn.width
+                                height: linkName.implicitHeight + win.scaledSize(10)
+                                radius: win.scaledSize(4)
+                                color: index === editor.linkChoice
+                                    ? Qt.rgba(win.textColor.r, win.textColor.g, win.textColor.b, 0.1) : "transparent"
+
+                                Text {
+                                    id: linkName
+                                    objectName: "linkChoice"
+                                    x: win.scaledSize(8)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - linkFolder.width - win.scaledSize(24)
+                                    elide: Text.ElideRight
+                                    text: linkRow.modelData.name
+                                    color: win.textColor
+                                    font.family: "IBM Plex Mono"
+                                    font.pixelSize: win.scaledSize(13)
+                                }
+                                Text {
+                                    id: linkFolder
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: win.scaledSize(8)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, linkRow.width * 0.4)
+                                    elide: Text.ElideLeft
+                                    text: linkRow.modelData.folder
+                                    color: win.mutedColor
+                                    font.family: "IBM Plex Mono"
+                                    font.pixelSize: win.scaledSize(11)
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onEntered: editor.linkChoice = linkRow.index
+                                    onClicked: editor.chooseLink(linkRow.index)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 onTextChanged: {
                     hoveredLinkUrl = "";
                     if (win.searchUpdating)
@@ -1792,6 +1892,62 @@ ApplicationWindow {
 
                 property string hoveredLinkUrl: ""
                 property string hoveredNoteLink: ""
+
+                // Completing a [[link]]: the name typed so far, and the
+                // project's notes it could be. Escape puts the list away
+                // until the caret leaves this link.
+                readonly property var linkTyping: {
+                    backend.pieceRevision;
+                    length;
+                    if (!activeFocus || selectionStart !== selectionEnd || win.popupOpen)
+                        return null;
+                    var typed = backend.noteLinkTypedAt(cursorPosition);
+                    return typed.start !== undefined ? typed : null;
+                }
+                property int linkDismissedAt: -1
+                property int linkChoice: 0
+                readonly property var linkChoices: {
+                    if (!linkTyping || linkTyping.start === linkDismissedAt)
+                        return [];
+                    var here = vault.cleanPath(vault.pathForUrl(backend.fileUrl));
+                    // Not the note being written in, nor the project's settings.
+                    var settings = win.project && win.project.enabled
+                        ? vault.cleanPath(win.project.folder + "/Scaletta.md") : "";
+                    var found = vault.search(linkTyping.query, 10);
+                    var list = [];
+                    for (var i = 0; i < found.length && list.length < 8; ++i) {
+                        var path = vault.cleanPath(found[i].path);
+                        if (path !== here && path !== settings)
+                            list.push(found[i]);
+                    }
+                    return list;
+                }
+                readonly property bool linkCompleting: linkChoices.length > 0
+                onLinkChoicesChanged: linkChoice = 0
+                onLinkTypingChanged: if (!linkTyping) linkDismissedAt = -1
+
+                function chooseLink(index) {
+                    var typed = linkTyping;
+                    if (!typed || index < 0 || index >= linkChoices.length)
+                        return;
+                    var pick = linkChoices[index];
+                    var name = pick.name;
+                    // Two notes of one name: the folder says which.
+                    for (var i = 0; i < linkChoices.length; ++i) {
+                        if (i !== index && pick.folder.length > 0
+                                && linkChoices[i].name.toLowerCase() === name.toLowerCase()) {
+                            name = pick.folder + "/" + name;
+                            break;
+                        }
+                    }
+                    linkDismissedAt = typed.start;
+                    remove(typed.start, typed.end);
+                    insert(typed.start, typed.closed ? name : name + "]]");
+                    var after = typed.start + name.length;
+                    if (getText(after, after + 2) === "]]")
+                        after += 2;
+                    cursorPosition = after;
+                }
                 readonly property string noteLinkAtCaret: {
                     backend.pieceRevision;
                     length;
@@ -2357,6 +2513,7 @@ ApplicationWindow {
             accent: backend.stripColor
             onPartRequested: win.cyclePart()
             onStructureRequested: win.pickStructure(win.shownPart)
+            onNoteRequested: function(path) { win.openPiece(path); }
         }
 
         SettingsPage {

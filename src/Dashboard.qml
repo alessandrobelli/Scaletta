@@ -14,6 +14,11 @@ Flickable {
 
     signal partRequested()
     signal structureRequested()
+    signal noteRequested(string path)
+
+    // "beats", the numbers, or "map", the links between the pieces.
+    readonly property string view: backend.dashboardView
+    readonly property var linkEntries: revision < 0 || view !== "map" ? [] : project.linkMap(part)
 
     // One colour per panel, so no panel needs a legend.
     readonly property var listColors: ["#00AB8E", "#FF644E"]
@@ -142,7 +147,12 @@ Flickable {
         width: dash.pageWidth
         spacing: dash.gutter
 
+        Item {
+            width: parent.width
+            height: headerRow.height
+
         Row {
+            id: headerRow
             WordButton {
                 app: dash.app
                 objectName: "dashPart"
@@ -163,9 +173,46 @@ Flickable {
             }
         }
 
+        Row {
+            anchors.right: parent.right
+            WordButton {
+                app: dash.app
+                objectName: "dashBeats"
+                text: qsTr("beats")
+                active: dash.view === "beats"
+                underlined: dash.view === "beats"
+                pixelSize: 13
+                onClicked: backend.dashboardView = "beats"
+            }
+            WordButton {
+                app: dash.app
+                objectName: "dashMap"
+                text: qsTr("map")
+                active: dash.view === "map"
+                underlined: dash.view === "map"
+                pixelSize: 13
+                onClicked: backend.dashboardView = "map"
+            }
+        }
+        }
+
+        LinkMap {
+            id: linkMap
+            objectName: "linkMap"
+            visible: dash.view === "map"
+            width: parent.width
+            height: visible ? Math.max(dash.app.scaledSize(360), dash.height - y - dash.app.scaledSize(40)) : 0
+            app: dash.app
+            entries: dash.linkEntries
+            steps: dash.beats
+            accent: dash.accent
+            onOpenRequested: function(path) { dash.noteRequested(path); }
+        }
+
         Panel {
             id: structurePanel
             objectName: "structurePanel"
+            visible: dash.view === "beats"
             width: parent.width
             label: qsTr("Structure")
             hint: qsTr("pieces placed on each beat of this part")
@@ -312,6 +359,7 @@ Flickable {
         }
 
         Flow {
+            visible: dash.view === "beats"
             width: parent.width
             spacing: dash.gutter
 

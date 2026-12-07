@@ -862,6 +862,22 @@ QString Backend::noteLinkAt(int position) const {
     return MarkdownHighlighter::noteLinkAt(block.text(), clamped - block.position());
 }
 
+QVariantMap Backend::noteLinkTypedAt(int position) const {
+    if (!m_document)
+        return {};
+    const int clamped = qBound(0, position, m_document->characterCount() - 1);
+    const QTextBlock block = m_document->findBlock(clamped);
+    if (!block.isValid() || block.userState() >= MarkdownHighlighter::InsideFence
+            || block.previous().userState() >= MarkdownHighlighter::InsideFence)
+        return {};
+    QVariantMap typed = MarkdownHighlighter::noteLinkTypedAt(block.text(), clamped - block.position());
+    if (typed.isEmpty())
+        return typed;
+    typed[QStringLiteral("start")] = typed.value(QStringLiteral("start")).toInt() + block.position();
+    typed[QStringLiteral("end")] = typed.value(QStringLiteral("end")).toInt() + block.position();
+    return typed;
+}
+
 int Backend::cursorPositionStep(int position, int direction) const
 {
     if (!m_document || direction == 0)
@@ -1023,6 +1039,19 @@ void Backend::setEditorFont(const QString &family) {
     m_editorFont = family;
     QSettings().setValue(editorFontSetting, family);
     emit editorFontChanged();
+}
+
+QString Backend::dashboardView() const {
+    return QSettings().value(QStringLiteral("dashboard/view")).toString() == QLatin1String("map")
+        ? QStringLiteral("map") : QStringLiteral("beats");
+}
+
+void Backend::setDashboardView(const QString &view) {
+    const QString chosen = view == QLatin1String("map") ? view : QStringLiteral("beats");
+    if (chosen == dashboardView())
+        return;
+    QSettings().setValue(QStringLiteral("dashboard/view"), chosen);
+    emit dashboardViewChanged();
 }
 
 QStringList Backend::availableFonts() const {

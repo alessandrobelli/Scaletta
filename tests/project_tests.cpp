@@ -984,6 +984,66 @@ private slots:
         QVERIFY(read(fixture.path(u"Scaletta.md"_s)).contains(u"- five senses: sight"_s));
     }
 
+    void noteLinksAreReadOutsideCode() {
+        const QString text = u"See [[Keeper]] and [[keeper|him again]], [[Bram#Voice]].\n"
+                             "`[[Not this]]`\n"
+                             "```\n[[Nor this]]\n~~~\n[[Still code]]\n```\n"
+                             "~~~\n[[Code too]]\n~~~\n"
+                             "After: [[Harbour]] [[ ]]\n"_s;
+        QCOMPARE(Project::noteLinksIn(text), (QStringList{u"Keeper"_s, u"Bram"_s, u"Harbour"_s}));
+        QVERIFY(Project::noteLinksIn(u"no links"_s).isEmpty());
+    }
+
+    void linkMapJoinsThePieces() {
+        Fixture fixture;
+        fixture.fill();
+        write(fixture.path(u"Quests/05 Keeper.md"_s),
+              u"---\nbeats:\n  - Demo / Hook\n---\n"
+              "See [[06 Wick]], [[06 wick|again]], [[Idea#Part]], [[Nowhere]], [[05 Keeper]],\n"
+              "[[Quests/04 Plain]] and [[_template]].\n```\n[[03 Lost]]\n```\n"_s);
+        write(fixture.path(u"Quests/06 Wick.md"_s), u"---\nbeats:\n  - Demo / Turn\n---\nBack to [[05 keeper]].\n"_s);
+        write(fixture.path(u"30 Notes/06 Wick.md"_s), u"The other one.\n"_s);
+        write(fixture.path(u"30 Notes/Idea.md"_s), idea + u"Links [[06 Wick]].\n"_s);
+        Project project(nullptr, &fixture.settings);
+        project.setFolder(fixture.folder.path());
+
+        const QVariantList map = project.linkMap(0);
+        QHash<QString, int> at;
+        for (int i = 0; i < map.size(); ++i)
+            at.insert(QDir(fixture.folder.path()).relativeFilePath(map.at(i).toMap().value(u"path"_s).toString()), i);
+        const auto entry = [&](const QString &relative) { return map.at(at.value(relative, -1)).toMap(); };
+        const auto links = [&](const QString &relative) {
+            QStringList names;
+            for (const QVariant &index : entry(relative).value(u"links"_s).toList())
+                names.append(at.key(index.toInt()));
+            return names;
+        };
+        QVERIFY(at.contains(u"Quests/05 Keeper.md"_s));
+        QVERIFY(!at.contains(u"Quests/_template.md"_s));
+
+        // Of two pieces with one name, the one beside; a folder settles it;
+        // no link to itself, to nothing, to what is not a piece, or in code.
+        QCOMPARE(links(u"Quests/05 Keeper.md"_s),
+                 (QStringList{u"Quests/06 Wick.md"_s, u"30 Notes/Idea.md"_s, u"Quests/04 Plain.md"_s}));
+        QCOMPARE(links(u"Quests/06 Wick.md"_s), (QStringList{u"Quests/05 Keeper.md"_s}));
+        QCOMPARE(links(u"30 Notes/Idea.md"_s), (QStringList{u"30 Notes/06 Wick.md"_s}));
+        QVERIFY(links(u"30 Notes/06 Wick.md"_s).isEmpty());
+
+        // The beat each sits on in the part asked for, by name.
+        QCOMPARE(entry(u"Quests/05 Keeper.md"_s).value(u"beat"_s).toInt(), 0);
+        QCOMPARE(entry(u"Quests/05 Keeper.md"_s).value(u"step"_s).toString(), u"Hook"_s);
+        QCOMPARE(entry(u"Quests/06 Wick.md"_s).value(u"step"_s).toString(), u"Turn"_s);
+        QCOMPARE(entry(u"30 Notes/06 Wick.md"_s).value(u"beat"_s).toInt(), -1);
+        QCOMPARE(entry(u"30 Notes/06 Wick.md"_s).value(u"step"_s).toString(), QString());
+        QCOMPARE(project.linkMap(1).at(at.value(u"30 Notes/Idea.md"_s)).toMap().value(u"step"_s).toString(), u"Ordeal"_s);
+
+        // A link written later is seen once the file is read again.
+        write(fixture.path(u"30 Notes/06 Wick.md"_s), u"Now to [[05 Keeper]], longer than before.\n"_s);
+        project.check();
+        const QVariantList after = project.linkMap(0);
+        QCOMPARE(after.at(at.value(u"30 Notes/06 Wick.md"_s)).toMap().value(u"links"_s).toList().size(), 1);
+    }
+
     void counts() {
         Fixture fixture;
         fixture.fill();
