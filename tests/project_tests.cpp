@@ -994,6 +994,32 @@ private slots:
         QVERIFY(Project::noteLinksIn(u"no links"_s).isEmpty());
     }
 
+    // A rename gives each link to the note its new name, and keeps what
+    // follows the name, the spaces inside the brackets, Windows line endings
+    // and anything in code.
+    void noteLinksTakeANewName() {
+        const QString text = u"See [[Keeper]] and [[keeper|him again]], [[Keeper#Voice]], ![[Keeper]].\r\n"
+                             "[[ Keeper ]] [[People/Keeper]] [[Keeper's lamp]] [[Bram]]\r\n"
+                             "`[[Keeper]]`\r\n"
+                             "```\r\n[[Keeper]]\r\n```\r\n"_s;
+        int count = -1;
+        const QString renamed = Project::renameNoteLinks(text, [](const QString &name) -> QString {
+            if (name.compare(u"Keeper"_s, Qt::CaseInsensitive) == 0)
+                return u"Lamplighter"_s;
+            if (name == u"People/Keeper"_s)
+                return u"People/Lamplighter"_s;
+            return {};
+        }, &count);
+        QCOMPARE(renamed, u"See [[Lamplighter]] and [[Lamplighter|him again]], [[Lamplighter#Voice]], ![[Lamplighter]].\r\n"
+                          "[[ Lamplighter ]] [[People/Lamplighter]] [[Keeper's lamp]] [[Bram]]\r\n"
+                          "`[[Keeper]]`\r\n"
+                          "```\r\n[[Keeper]]\r\n```\r\n"_s);
+        QCOMPARE(count, 6);
+        QCOMPARE(Project::renameNoteLinks(u"none here"_s, [](const QString &) { return u"X"_s; }, &count),
+                 u"none here"_s);
+        QCOMPARE(count, 0);
+    }
+
     void linkMapJoinsThePieces() {
         Fixture fixture;
         fixture.fill();

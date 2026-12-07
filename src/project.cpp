@@ -1802,6 +1802,57 @@ QVariantList Project::wordCounts() const {
     return list;
 }
 
+QString Project::renameNoteLinks(const QString &text,
+                                 const std::function<QString(const QString &name)> &replacement,
+                                 int *count) {
+    if (count)
+        *count = 0;
+    if (!text.contains(QLatin1String("[[")))
+        return text;
+    QString fence;
+    QStringList lines = text.split(QLatin1Char('\n'));
+    for (QString &line : lines) {
+        const QString trimmed = line.trimmed();
+        // Fenced code is read as noteLinksIn reads it: nothing in it is a link.
+        const QString mark = trimmed.left(3);
+        if (mark == QLatin1String("```") || mark == QLatin1String("~~~")) {
+            if (fence.isEmpty())
+                fence = mark;
+            else if (fence == mark)
+                fence.clear();
+            continue;
+        }
+        if (!fence.isEmpty() || !line.contains(QLatin1String("[[")))
+            continue;
+        const QList<MarkdownHighlighter::InlineMarkup> markup = MarkdownHighlighter::inlineMarkup(line);
+        // From the end, so the places of the links before stay true.
+        for (qsizetype i = markup.size() - 1; i >= 0; --i) {
+            const auto &item = markup.at(i);
+            if (item.kind != MarkdownHighlighter::InlineKind::NoteLink)
+                continue;
+            const QString destination = line.mid(item.destination.start, item.destination.length);
+            const qsizetype hash = destination.indexOf(QLatin1Char('#'));
+            const QString namePart = hash < 0 ? destination : destination.left(hash);
+            const QString name = namePart.trimmed();
+            if (name.isEmpty())
+                continue;
+            const QString renamed = replacement(name);
+            if (renamed.isEmpty() || renamed == name)
+                continue;
+            // Spaces around the name inside the brackets stay where they were.
+            const qsizetype lead = namePart.indexOf(name);
+            line.replace(item.destination.start + lead, name.size(), renamed);
+            if (count)
+                ++*count;
+        }
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+QStringList Project::writeFilesTogether(const QList<std::pair<QString, QByteArray>> &files) {
+    return writeFiles(files);
+}
+
 QStringList Project::noteLinksIn(const QString &text) {
     QStringList names;
     if (!text.contains(QLatin1String("[[")))

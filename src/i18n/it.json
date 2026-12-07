@@ -311,5 +311,19 @@
   "beats": "momenti",
   "map": "mappa",
   "Map": "Mappa",
-  "shows one piece in the centre and, around it, the pieces it links to or that link to it.": "mostra un pezzo al centro e, intorno, i pezzi a cui rimanda o che rimandano a lui."
+  "shows one piece in the centre and, around it, the pieces it links to or that link to it.": "mostra un pezzo al centro e, intorno, i pezzi a cui rimanda o che rimandano a lui.",
+  "%n links updated": {"one": "%n collegamento aggiornato", "many": "%n collegamenti aggiornati", "other": "%n collegamenti aggiornati"},
+  "in %n notes.": {"one": "in %n nota.", "many": "in %n note.", "other": "in %n note."},
+  "A note's name cannot be empty, start with a dot, or hold any of [ ] | # ^ : /": "Il nome di una nota non può essere vuoto, iniziare con un punto o contenere [ ] | # ^ : /",
+  "Could not rename %1.": "Impossibile rinominare %1.",
+  "Left alone, not UTF-8: %1.": "Lasciati com'erano, non in UTF-8: %1.",
+  "No links named it.": "Nessun collegamento la nominava.",
+  "Nothing was renamed: %1 cannot be written.": "Nessuna nota rinominata: %1 non può essere scritto.",
+  "Only a note in the notes folder can be renamed.": "Si possono rinominare solo le note della cartella delle note.",
+  "Rename the Note, and the Links to It": "Rinomina la nota e i collegamenti a essa",
+  "Renamed to “%1”.": "Rinominata in “%1”.",
+  "Save this note first: it could not be saved, so nothing was renamed.": "Prima salva la nota: non è stato possibile salvarla, quindi non è stata rinominata.",
+  "There is already a note called “%1” here.": "Qui c'è già una nota chiamata “%1”.",
+  "enter · esc": "invio · esc",
+  "rename": "rinomina"
 }

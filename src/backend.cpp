@@ -6,6 +6,7 @@
 #include <QColor>
 #include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QFont>
@@ -274,7 +275,7 @@ Backend::Backend(QObject *parent)
         m_vault->setScope(m_project->noteFolders());
     });
     // A change the project could not make is said where the writer looks.
-    connect(m_project, &Project::problem, this, &Backend::setStatus);
+    connect(m_project, &Project::problem, this, &Backend::setNotice);
     finishStructureEdits();
     // Renaming a part or a checklist rewrites the pieces, the open one too.
     connect(m_project, &Project::changed, this, &Backend::adoptProjectRewrite);
@@ -341,6 +342,9 @@ Backend::Backend(QObject *parent)
     connect(&m_recoveryTimer, &QTimer::timeout, this, &Backend::writeRecovery);
     m_autoSaveTimer.setSingleShot(true);
     m_autoSaveTimer.setInterval(500);
+    m_noticeTimer.setSingleShot(true);
+    m_noticeTimer.setInterval(10000);
+    connect(&m_noticeTimer, &QTimer::timeout, this, &Backend::dismissStatus);
     connect(&m_autoSaveTimer, &QTimer::timeout, this, &Backend::autoSave);
     // Tools that replace a file by removing it and writing it again leave it
     // briefly missing, so let the burst settle before deciding what happened.
@@ -512,13 +516,13 @@ void Backend::open(const QUrl &url) {
     const QString targetName = QFileInfo(url.toLocalFile()).fileName();
     QFile file(url.toLocalFile());
     if (!file.open(QIODevice::ReadOnly)) {
-        setStatus(tr("Could not open %1.").arg(targetName));
+        setNotice(tr("Could not open %1.").arg(targetName));
         return;
     }
 
     const QByteArray raw = file.readAll();
     if (file.error() != QFileDevice::NoError) {
-        setStatus(tr("Could not open %1.").arg(targetName));
+        setNotice(tr("Could not open %1.").arg(targetName));
         return;
     }
     const DecodedFile decoded = decodeFileContents(raw);
@@ -1141,10 +1145,176 @@ void Backend::setModified(bool modified) {
 }
 
 void Backend::setStatus(const QString &status) {
-    if (m_status == status)
+    // A lasting message keeps its place until it has been seen.
+    if (m_statusLasting || m_status == status)
         return;
 
     m_status = status;
+    emit statusChanged();
+}
+
+void Backend::setNotice(const QString &notice) {
+    m_status = notice;
+    m_statusLasting = !notice.isEmpty();
+    if (m_statusLasting)
+        m_noticeTimer.start();
+    else
+        m_noticeTimer.stop();
+    emit statusChanged();
+}
+
+QVariantMap Backend::renameNote(const QString &path, const QString &name) {
+    QVariantMap result{{QStringLiteral("ok"), false}};
+    const QString folder = m_vault ? m_vault->folder() : QString();
+    const QFileInfo old(path);
+    if (folder.isEmpty() || !old.isFile()) {
+        setNotice(tr("Only a note in the notes folder can be renamed."));
+        return result;
+    }
+    const QString cleaned = name.trimmed();
+    // Characters a [[link]] cannot carry, or a file name cannot.
+    static const QRegularExpression unfit(QStringLiteral("[\\[\\]|#^:/\\\\]"));
+    if (cleaned.isEmpty() || cleaned.startsWith(QLatin1Char('.')) || cleaned.contains(unfit)) {
+        setNotice(tr("A note's name cannot be empty, start with a dot, or hold any of [ ] | # ^ : /"));
+        return result;
+    }
+    const QString oldStem = old.completeBaseName();
+    if (cleaned == oldStem) {
+        result[QStringLiteral("ok")] = true;
+        result[QStringLiteral("path")] = path;
+        return result;
+    }
+    const QString target = old.dir().filePath(cleaned + QLatin1Char('.') + old.suffix());
+    const bool onlyCase = cleaned.compare(oldStem, Qt::CaseInsensitive) == 0;
+    if (!onlyCase && QFileInfo::exists(target)) {
+        setNotice(tr("There is already a note called “%1” here.").arg(cleaned));
+        return result;
+    }
+
+    // The open note is saved first, so its words go along with it and a
+    // link in it is changed in what is on disk.
+    const QString openPath = m_fileUrl.isLocalFile() ? QFileInfo(m_fileUrl.toLocalFile()).absoluteFilePath() : QString();
+    if (!openPath.isEmpty() && m_modified) {
+        flushAutoSave();
+        if (m_modified)
+            save();
+        if (m_modified) {
+            setNotice(tr("Save this note first: it could not be saved, so nothing was renamed."));
+            return result;
+        }
+    }
+
+    // Every note in the folder, and which of their links name this one.
+    const QString oldPath = old.absoluteFilePath();
+    QStringList notes;
+    QDirIterator walk(folder, {QStringLiteral("*.md"), QStringLiteral("*.markdown")},
+                      QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+    while (walk.hasNext()) {
+        const QString file = walk.next();
+        const QString relative = QDir(folder).relativeFilePath(file);
+        if (relative.startsWith(QLatin1Char('.')) || relative.contains(QLatin1String("/.")))
+            continue;
+        notes.append(QFileInfo(file).absoluteFilePath());
+    }
+    // Another note of the new name elsewhere: the links then say which one
+    // they mean by its folder, as completion writes them.
+    bool shared = false;
+    for (const QString &note : std::as_const(notes)) {
+        if (note != oldPath && QFileInfo(note).completeBaseName().compare(cleaned, Qt::CaseInsensitive) == 0)
+            shared = true;
+    }
+    const QString place = QDir(folder).relativeFilePath(old.absolutePath());
+    const QString plainNew = shared && place != QLatin1String(".") ? place + QLatin1Char('/') + cleaned : cleaned;
+
+    QList<std::pair<QString, QByteArray>> plan;
+    QStringList locked;
+    QStringList leftAlone;
+    int links = 0;
+    for (const QString &note : std::as_const(notes)) {
+        QFile file(note);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QByteArray bytes = file.readAll();
+        if (!bytes.contains("[["))
+            continue;
+        const QString text = QString::fromUtf8(bytes);
+        int count = 0;
+        const QString changed = Project::renameNoteLinks(text, [&](const QString &linkName) -> QString {
+            const QString last = linkName.section(QLatin1Char('/'), -1);
+            if (last.compare(oldStem, Qt::CaseInsensitive) != 0)
+                return {};
+            if (QFileInfo(m_vault->noteNamed(linkName, note)).absoluteFilePath() != oldPath)
+                return {};
+            // A link that names the folder keeps naming it.
+            if (linkName.contains(QLatin1Char('/')))
+                return linkName.left(linkName.lastIndexOf(QLatin1Char('/')) + 1) + cleaned;
+            return plainNew;
+        }, &count);
+        if (count == 0)
+            continue;
+        const QString shown = QDir(folder).relativeFilePath(note);
+        if (text.toUtf8() != bytes) {
+            leftAlone.append(shown); // Not UTF-8: rewriting it could only damage it.
+            continue;
+        }
+        if (!QFileInfo(note).isWritable()) {
+            locked.append(shown);
+            continue;
+        }
+        plan.append({note == oldPath ? QFileInfo(target).absoluteFilePath() : note, changed.toUtf8()});
+        links += count;
+    }
+    if (!locked.isEmpty()) {
+        setNotice(tr("Nothing was renamed: %1 cannot be written.").arg(locked.join(QStringLiteral(", "))));
+        return result;
+    }
+
+    // The file first, then the links to it, all written as one job.
+    if (!QFile::rename(oldPath, target)) {
+        setNotice(tr("Could not rename %1.").arg(old.fileName()));
+        return result;
+    }
+    const QStringList failed = Project::writeFilesTogether(plan);
+    QStringList touched;
+    for (const auto &[file, bytes] : std::as_const(plan))
+        touched.append(file);
+
+    if (m_vault) {
+        const int tab = m_vault->indexOfTab(oldPath);
+        if (tab >= 0)
+            m_vault->setTabPath(tab, target);
+        m_vault->rescan();
+    }
+    if (openPath == oldPath)
+        open(QUrl::fromLocalFile(target));
+    else if (!openPath.isEmpty() && touched.contains(openPath))
+        reloadFromDisk();
+    if (m_project)
+        m_project->refresh();
+
+    const int notesChanged = int(plan.size() - failed.size());
+    QString said = tr("Renamed to “%1”.").arg(cleaned) + QLatin1Char(' ')
+                   + (links == 0 ? tr("No links named it.")
+                                 : tr("%n links updated", nullptr, links) + QLatin1Char(' ')
+                                       + tr("in %n notes.", nullptr, notesChanged));
+    if (!failed.isEmpty())
+        said += QLatin1Char(' ') + tr("Could not update %1.").arg(failed.join(QStringLiteral(", ")));
+    if (!leftAlone.isEmpty())
+        said += QLatin1Char(' ') + tr("Left alone, not UTF-8: %1.").arg(leftAlone.join(QStringLiteral(", ")));
+    setNotice(said);
+    result[QStringLiteral("ok")] = true;
+    result[QStringLiteral("path")] = target;
+    result[QStringLiteral("links")] = links;
+    result[QStringLiteral("notes")] = notesChanged;
+    return result;
+}
+
+void Backend::dismissStatus() {
+    m_noticeTimer.stop();
+    if (m_status.isEmpty() && !m_statusLasting)
+        return;
+    m_status.clear();
+    m_statusLasting = false;
     emit statusChanged();
 }
 
@@ -1161,7 +1331,7 @@ void Backend::saveTo(const QUrl &url) {
     // may be written in, write the file in place rather than fail.
     file.setDirectWriteFallback(true);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        setStatus(tr("Could not save %1.").arg(targetName));
+        setNotice(tr("Could not save %1.").arg(targetName));
         emit saveFailed();
         return;
     }
@@ -1189,7 +1359,7 @@ void Backend::saveTo(const QUrl &url) {
     // returning false (and leaving the original untouched) on any write error.
     if (!file.commit()) {
         watchCurrentFile();
-        setStatus(tr("Could not write %1.").arg(targetName));
+        setNotice(tr("Could not write %1.").arg(targetName));
         emit saveFailed();
         return;
     }
@@ -1536,7 +1706,7 @@ QStringList windowKeys() {
             "Escape", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Y", "Ctrl+F", "Ctrl+H", "Ctrl+G",
             "Ctrl+B", "Ctrl+I", "Ctrl+Shift+X", "Ctrl+K", "Ctrl+Shift+C",
             "Ctrl+=", "Ctrl++", "Ctrl+-", "Ctrl+0", "Ctrl+?", "Ctrl+/", "F1", "Meta+F", "F11",
-            "Ctrl+Return", "Ctrl+Enter",
+            "Ctrl+Return", "Ctrl+Enter", "F2",
         };
         for (int digit = 1; digit <= 9; ++digit) {
             list.append(QStringLiteral("Ctrl+%1").arg(digit));

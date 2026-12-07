@@ -1,6 +1,10 @@
 #pragma once
 
 #include <QObject>
+#include <QByteArray>
+#include <QList>
+#include <functional>
+#include <utility>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
@@ -166,6 +170,16 @@ public:
     // The note names in a text's [[links]], outside fenced code, in order
     // and once each. "[[Name#Heading]]" and "[[Name|shown]]" give "Name".
     static QStringList noteLinksIn(const QString &text);
+    // The text with each [[link]] outside code given another note name:
+    // replacement gets a link's note name and gives the new one, or an
+    // empty string to leave that link alone. What follows the name (#Heading,
+    // |other words) stays. Counts the links changed into *count.
+    static QString renameNoteLinks(const QString &text,
+                                   const std::function<QString(const QString &name)> &replacement,
+                                   int *count = nullptr);
+    // Several files written as one job, each replaced whole or not at all.
+    // Returns the names of the files that could not be written.
+    static QStringList writeFilesTogether(const QList<std::pair<QString, QByteArray>> &files);
 
     // The beat names of a structure note's text.
     static QStringList beatNamesIn(const QString &text);

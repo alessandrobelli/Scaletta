@@ -30,6 +30,9 @@ class Backend : public QObject {
     Q_PROPERTY(QString fileName READ fileName NOTIFY fileUrlChanged)
     Q_PROPERTY(bool modified READ modified NOTIFY modifiedChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    // A message that stays a while: not replaced by "Saved" or wiped by
+    // auto-save, gone after some seconds or when clicked.
+    Q_PROPERTY(bool statusLasting READ statusLasting NOTIFY statusChanged)
     Q_PROPERTY(int wordCount READ wordCount NOTIFY wordCountChanged)
     Q_PROPERTY(bool darkMode READ darkMode WRITE setDarkMode NOTIFY darkModeChanged)
     Q_PROPERTY(qreal textScale READ textScale NOTIFY textScaleChanged)
@@ -108,6 +111,7 @@ public:
 
     bool modified() const { return m_modified; }
     QString status() const { return m_status; }
+    bool statusLasting() const { return m_statusLasting; }
     int wordCount() const { return m_wordCount; }
     bool darkMode() const { return m_darkMode; }
     void setDarkMode(bool darkMode);
@@ -145,6 +149,12 @@ public:
     Q_INVOKABLE void saveAsDialog();
     Q_INVOKABLE void saveAs(const QUrl &url);
     Q_INVOKABLE void setStatus(const QString &status);
+    Q_INVOKABLE void setNotice(const QString &notice);
+    Q_INVOKABLE void dismissStatus();
+    // Renames a note and points every [[link]] to it in the notes folder at
+    // its new name. Returns ok, and the new path when it went through; what
+    // happened is said in a lasting message either way.
+    Q_INVOKABLE QVariantMap renameNote(const QString &path, const QString &name);
     Q_INVOKABLE void discardRecovery();
     Q_INVOKABLE void reloadFromDisk();
     Q_INVOKABLE void keepExternalVersion();
@@ -271,6 +281,8 @@ private:
     QUrl m_fileUrl;
     bool m_modified = false;
     QString m_status;
+    bool m_statusLasting = false;
+    QTimer m_noticeTimer;
     int m_wordCount = 0;
     bool m_darkMode = true;
     // The desktop's light/dark setting, used when the Omarchy theme names none.

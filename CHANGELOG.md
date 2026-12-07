@@ -6,6 +6,8 @@ What changed in Scaletta, newest first. Scaletta has no numbered release yet, so
 
 ### Added
 
+- Renaming a note: `F2`, or a click on a piece's title, puts its name in the line at the bottom. `Enter` renames the file and gives every `[[link]]` to it in the notes folder the new name, keeping `#Heading` and `|other words`, and leaving links in code and links to another note of the same name alone. Unsaved words go with the note. A link written with a folder keeps its folder; when another note already has the new name, the links say the folder.
+- Messages that need reading stay: a rename, a file that could not be saved or opened, and a change the project could not make are shown brighter at the bottom for ten seconds, through the saves in between, and go when clicked.
 - The strip shows the other kinds' pieces too. On a quest's strip, a beat that holds notes is drawn in grey, and pointing at it names them after the quests, under the kind's name; a click opens one on its own tab. The strip's colour, moving a piece and stepping between pieces still count only the kind of the tab.
 - Typing `[[` lists the project's notes under the caret, narrowed as the name is typed, as `Ctrl+O` finds them. `↑` and `↓` choose, `Enter` or `Tab` writes the name and closes the link, `Escape` puts the list away. In a link already closed, the name is replaced.
 - A map on the dashboard, beside the numbers: press `map`. One piece sits in the centre, chosen from the part's beats on the left, and around it every piece it links to or that links to it, each with the beat it is on. Clicking one around it puts it in the centre; clicking the centre opens it. The dashboard remembers which of the two it showed last.

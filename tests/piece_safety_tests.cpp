@@ -906,6 +906,66 @@ private slots:
         QCOMPARE(desk.named(u"stripOtherKind"_s).first()->property("text").toString(), u"· Quests"_s);
     }
 
+    // F2 renames the open note in the line at the bottom. Its unsaved words
+    // go with it, every link to it follows, a link in code and a link to
+    // another note of the same name stay, and the message about it stays
+    // through the saves that follow until it is clicked.
+    void aNoteIsRenamedWithTheLinksToIt() {
+        Desk desk;
+        QVERIFY(desk.window);
+        write(desk.f.path(u"Quests/Row.md"_s), u"Ask at the [[Knock]], or [[Knock|the door]].\n"_s);
+        write(desk.f.path(u"Ideas.md"_s), u"`[[Knock]]` stays, and so does [[Other/Knock]].\n"_s);
+        write(desk.f.path(u"Other/Knock.md"_s), u"A different knock.\n"_s);
+        desk.backend.vault()->rescan();
+        QVERIFY(desk.openQuest());
+        QObject *editor = desk.window->findChild<QObject *>(u"sourceEditor"_s);
+        QVERIFY(editor);
+        QTRY_COMPARE(desk.focused(), editor);
+        QMetaObject::invokeMethod(editor, "insert", Q_ARG(int, 0), Q_ARG(QString, u"Loud. "_s));
+        QVERIFY(desk.backend.modified());
+
+        QTest::keyClick(desk.window, Qt::Key_F2);
+        QTRY_COMPARE(desk.named(u"renameField"_s).size(), 1);
+        QQuickItem *field = desk.named(u"renameField"_s).first();
+        QTRY_VERIFY(field->hasActiveFocus());
+        QCOMPARE(field->property("text").toString(), u"Knock"_s);
+        // A name a link cannot carry is refused, and the field stays.
+        for (const QChar c : u"A|B"_s)
+            QTest::keyClick(desk.window, c.toLatin1());
+        QTest::keyClick(desk.window, Qt::Key_Return);
+        QVERIFY(desk.backend.statusLasting());
+        QVERIFY(QFileInfo::exists(desk.quest));
+        QCOMPARE(desk.named(u"renameField"_s).size(), 1);
+        field->setProperty("text", u"Door"_s);
+        QTest::keyClick(desk.window, Qt::Key_Return);
+
+        const QString door = desk.f.path(u"Quests/Door.md"_s);
+        QTRY_VERIFY(QFileInfo::exists(door));
+        QVERIFY(!QFileInfo::exists(desk.quest));
+        QVERIFY(read(door).contains(u"Loud. Someone knocks."_s));
+        QCOMPARE(read(desk.f.path(u"Quests/Row.md"_s)), u"Ask at the [[Door]], or [[Door|the door]].\n"_s);
+        QCOMPARE(read(desk.f.path(u"Ideas.md"_s)), u"`[[Knock]]` stays, and so does [[Other/Knock]].\n"_s);
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Door"_s);
+        QTRY_VERIFY(desk.named(u"renameField"_s).isEmpty());
+        QVERIFY(desk.backend.statusLasting());
+        // (The plural is the catalogue's, which these tests do not load.)
+        const QString said = desk.backend.status();
+        QVERIFY2(said.startsWith(u"Renamed to “Door”. 2 links updated in 1 note"_s), qPrintable(said));
+
+        // Typing and saving again does not wipe the message.
+        QTRY_COMPARE(desk.focused(), editor);
+        QTest::keyClick(desk.window, Qt::Key_End);
+        QTest::keyClick(desk.window, '!');
+        QTRY_VERIFY(!desk.backend.modified());
+        QCOMPARE(desk.backend.status(), said);
+        // A click puts it away.
+        QQuickItem *label = desk.named(u"statusLabel"_s).first();
+        QTest::mouseClick(desk.window, Qt::LeftButton, Qt::NoModifier,
+                          label->mapToScene(QPointF(4, label->height() / 2)).toPoint());
+        QTRY_VERIFY(desk.backend.status().isEmpty());
+        QVERIFY(!desk.backend.statusLasting());
+    }
+
     // Alt+C puts the keyboard on the checklists: arrows walk them, Space
     // ticks, Escape goes back to the text, and no letter lands in it.
     void theChecklistsAreTickedByKey() {

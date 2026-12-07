@@ -307,5 +307,19 @@
   "beats": "beats",
   "map": "map",
   "Map": "Map",
-  "shows one piece in the centre and, around it, the pieces it links to or that link to it.": "shows one piece in the centre and, around it, the pieces it links to or that link to it."
+  "shows one piece in the centre and, around it, the pieces it links to or that link to it.": "shows one piece in the centre and, around it, the pieces it links to or that link to it.",
+  "%n links updated": {"one": "%n link updated", "other": "%n links updated"},
+  "in %n notes.": {"one": "in %n note.", "other": "in %n notes."},
+  "A note's name cannot be empty, start with a dot, or hold any of [ ] | # ^ : /": "A note's name cannot be empty, start with a dot, or hold any of [ ] | # ^ : /",
+  "Could not rename %1.": "Could not rename %1.",
+  "Left alone, not UTF-8: %1.": "Left alone, not UTF-8: %1.",
+  "No links named it.": "No links named it.",
+  "Nothing was renamed: %1 cannot be written.": "Nothing was renamed: %1 cannot be written.",
+  "Only a note in the notes folder can be renamed.": "Only a note in the notes folder can be renamed.",
+  "Rename the Note, and the Links to It": "Rename the Note, and the Links to It",
+  "Renamed to “%1”.": "Renamed to “%1”.",
+  "Save this note first: it could not be saved, so nothing was renamed.": "Save this note first: it could not be saved, so nothing was renamed.",
+  "There is already a note called “%1” here.": "There is already a note called “%1” here.",
+  "enter · esc": "enter · esc",
+  "rename": "rename"
 }

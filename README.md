@@ -61,7 +61,7 @@ ending:
 Someone knocks at the door that only opens at low tide.
 ```
 
-A note can point to another with `[[Note name]]`, or `[[Note name|other words]]` to show other words, as in Obsidian. Typing `[[` lists the project's notes under the caret, narrowed as you type; `↑`/`↓` choose, `Enter` or `Tab` writes the name and closes the link, `Escape` puts the list away. The brackets stay out of sight until the caret is on them, and `Ctrl`+click or `Ctrl+Enter` opens the note. A star's note can list its passions this way, each passion being a note of its own on the Passion brick.
+A note can point to another with `[[Note name]]`, or `[[Note name|other words]]` to show other words, as in Obsidian. Typing `[[` lists the project's notes under the caret, narrowed as you type; `↑`/`↓` choose, `Enter` or `Tab` writes the name and closes the link, `Escape` puts the list away. The brackets stay out of sight until the caret is on them, and `Ctrl`+click or `Ctrl+Enter` opens the note. A star's note can list its passions this way, each passion being a note of its own on the Passion brick. To rename a note, press `F2` (or click a piece's title) and type the new name at the bottom: every `[[link]]` to it in the notes folder follows. Links from outside that folder, and renames made in another program, are not followed.
 
 While you write a piece, its frontmatter is kept out of sight. Scaletta only ever rewrites the lines of the key it sets; every other line of your frontmatter, and all of your text, is saved back byte for byte. Press `fields` next to the title to see and edit the frontmatter as text.
 
@@ -134,6 +134,7 @@ Everything from Omawrite, plus:
 | `Alt+F` | Show or hide the piece's fields |
 | `Ctrl+O` | Find a note of the project: its pieces, its structures and the notes directly in its folder |
 | `Ctrl`+click or `Ctrl+Enter` on a `[[link]]` | Open the note it names |
+| `F2` | Rename the open note; the links to it follow |
 | `Ctrl+T` | New note in a tab |
 | `Ctrl+=` / `Ctrl+-` | Text size |
 | `F1` | All shortcuts |

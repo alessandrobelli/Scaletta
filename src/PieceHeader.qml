@@ -19,6 +19,8 @@ Item {
     property int current: 0
     // Done walking: the keyboard goes back to the text.
     signal walked()
+    // The title was pressed: the window offers to rename the note.
+    signal renameRequested()
     readonly property var lists: {
         project.revision;
         return project.checklists;
@@ -134,6 +136,14 @@ Item {
                 font.family: backend.editorFont
                 font.pixelSize: header.app.editorFontPixelSize
                 font.bold: true
+
+                MouseArea {
+                    objectName: "pieceTitleArea"
+                    width: Math.min(parent.width, parent.contentWidth)
+                    height: parent.height
+                    cursorShape: Qt.IBeamCursor
+                    onClicked: header.renameRequested()
+                }
             }
 
             // The piece's own fields are kept in its frontmatter, out of

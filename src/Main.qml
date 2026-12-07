@@ -446,6 +446,34 @@ ApplicationWindow {
 
     // Opens the note a [[Name]] link names. The name is looked for among
     // the notes Ctrl+O lists, then beside the note the link is in.
+    // Renaming the open note: the name is typed in the line at the bottom,
+    // and every [[link]] to the note follows it.
+    property bool renaming: false
+    function startRename() {
+        if (!vault.enabled || docPath.length === 0 || page !== "doc")
+            return;
+        renameField.text = docTitle;
+        renaming = true;
+        renameField.selectAll();
+        renameField.forceActiveFocus();
+    }
+    function endRename() {
+        renaming = false;
+        editor.forceActiveFocus();
+    }
+    function finishRename(name) {
+        var caret = editor.cursorPosition;
+        var done = backend.renameNote(docPath, name);
+        if (!done.ok)
+            return;
+        renaming = false;
+        // The note is opened again from its new place; the caret stays.
+        Qt.callLater(function() {
+            editor.cursorPosition = Math.min(caret, editor.length);
+            editor.forceActiveFocus();
+        });
+    }
+
     function followNoteLink(name) {
         if (name.length === 0)
             return false;
@@ -985,6 +1013,11 @@ ApplicationWindow {
     }
 
     Shortcut {
+        sequence: "F2"
+        onActivated: win.startRename()
+    }
+
+    Shortcut {
         sequence: "Ctrl+Z"
         enabled: win.editing
         context: Qt.WindowShortcut
@@ -1415,6 +1448,7 @@ ApplicationWindow {
                 height: implicitHeight
                 title: win.docTitle
                 onWalked: editor.forceActiveFocus()
+                onRenameRequested: win.startRename()
             }
 
             TextEdit {
@@ -2119,13 +2153,65 @@ ApplicationWindow {
                 }
             }
 
+            // The new name of the note, typed where the messages are.
+            Row {
+                objectName: "renameRow"
+                visible: win.renaming
+                spacing: win.scaledSize(8)
+                anchors.verticalCenter: parent.verticalCenter
+
+                Label {
+                    text: qsTr("rename")
+                    color: win.mutedColor
+                    opacity: 0.7
+                    font.family: "IBM Plex Mono"
+                    font.pixelSize: win.scaledSize(11)
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                TextInput {
+                    id: renameField
+                    objectName: "renameField"
+                    width: Math.max(win.scaledSize(160), Math.min(contentWidth + win.scaledSize(8), win.width * 0.4))
+                    color: win.textColor
+                    selectionColor: backend.themeAccent
+                    selectedTextColor: win.pageColor
+                    font.family: "IBM Plex Mono"
+                    font.pixelSize: win.scaledSize(12)
+                    clip: true
+                    anchors.verticalCenter: parent.verticalCenter
+                    Keys.onReturnPressed: win.finishRename(text)
+                    Keys.onEnterPressed: win.finishRename(text)
+                    Keys.onEscapePressed: win.endRename()
+                    onActiveFocusChanged: if (!activeFocus && win.renaming) win.renaming = false
+                }
+                Label {
+                    text: qsTr("enter · esc")
+                    color: win.mutedColor
+                    opacity: 0.5
+                    font.family: "IBM Plex Mono"
+                    font.pixelSize: win.scaledSize(11)
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
+
             Label {
+                id: statusLabel
+                objectName: "statusLabel"
                 text: backend.status
-                color: win.mutedColor
-                opacity: 0.55
+                // A lasting message is brighter, and goes when clicked.
+                color: backend.statusLasting ? win.textColor : win.mutedColor
+                opacity: backend.statusLasting ? 0.85 : 0.55
                 font.family: "IBM Plex Mono"
                 font.pixelSize: win.scaledSize(11)
-                visible: text !== ""
+                // While a name is typed, only what is said about it shows.
+                visible: text !== "" && (!win.renaming || backend.statusLasting)
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: backend.statusLasting
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: backend.dismissStatus()
+                }
                 elide: Text.ElideRight
                 // As long as it needs, up to where the word count starts.
                 width: Math.min(implicitWidth, Math.max(win.scaledSize(120),
