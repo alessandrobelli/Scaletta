@@ -76,9 +76,9 @@ A placement is stored as `Part / Beat name`, so swapping a part's structure neve
 | Three acts | 3 |
 | Narrative Legos | 6 |
 
-Structures are there to consult, never to fill in for you. Press the beat's name under the strip to read what belongs on it. The names of the built-in structures and of their beats are the same in every language, because a placement is stored by name; what each beat is for is translated.
+Structures are there to consult, never to fill in for you. Point at a beat and the first line of what belongs on it shows under the strip; press the beat's name to read all of it. The names of the built-in structures and of their beats are the same in every language, because a placement is stored by name; what each beat is for is translated.
 
-*Narrative Legos* is not a timeline but a set of bricks, after Ken Levine's GDC 2014 talk: stars, their passions, the deeds that feed or starve them, the friction between stars, a star's regard for the player, and the payoff. The brick names past "star" and "passion" are this app's own shorthand for the talk's ideas.
+*Narrative Legos* is not a timeline but a set of bricks, after [Ken Levine's GDC 2014 talk](https://www.youtube.com/watch?v=58FWUkA8y2Q): stars, their passions, the deeds that move them, the friction between stars, a star's regard for the player, and the payoff. Each brick's note says what the talk means by it. The brick names past "star" and "passion" are this app's own shorthand: *friction* is the talk's zero-sum game, *regard* its macro passion, *payoff* what a star gives when that crosses a mark.
 
 To make your own, press a structure's name, type a new name and press `Enter`: the note opens with two beats to write over. A part with nothing placed yet takes the new structure at once; otherwise you choose it for the part when its beats are written. In the same list `↓` and `↑` walk the structures and `Enter` chooses. Press `edit` on any structure, built-in ones included, to change it; your copy is saved in the project's `Structures` folder.
 

@@ -478,19 +478,40 @@ Item {
         }
     }
 
-    // What belongs on the beat, from the structure's own note.
+    // A note longer than its line is read whole on a card over the top of
+    // the text, while the beat's name is pressed in.
+    Rectangle {
+        visible: beatNote.visible && beatNote.whole && beatNote.lineCount > 1
+        y: beatNote.y - strip.app.scaledSize(5)
+        width: parent.width
+        height: beatNote.height + strip.app.scaledSize(12)
+        radius: strip.app.scaledSize(4)
+        color: strip.app.panelColor
+    }
+
+    // What belongs on the beat, from the structure's own note: its first
+    // line whenever a beat is pointed at, all of it once the beat's name is
+    // pressed. Until the first piece is placed, the line otherwise says how
+    // to place one.
     Text {
-        y: row.y + row.height
+        id: beatNote
+        objectName: "stripNote"
+        readonly property bool onBeat: strip.viewed >= 0 && strip.viewed < strip.beats.length
+        readonly property bool whole: strip.refShown && onBeat
+        y: row.y + row.height + (whole && lineCount > 1 ? strip.app.scaledSize(5) : 0)
         x: strip.app.scaledSize(6)
         width: parent.width - x * 2
         visible: strip.revealed && text.length > 0
-        text: strip.refShown && strip.viewed >= 0 && strip.viewed < strip.beats.length
+        text: onBeat && (strip.refShown || !strip.coach || strip.pointed >= 0)
             ? strip.beats[strip.viewed].ref
             : (!strip.coach ? ""
                : strip.currentBeat > -2 ? qsTr("Point at a beat, then press “move … here” to place this piece. + starts a new one there.")
                                         : qsTr("Point at a beat and press + to start a piece there."))
+        wrapMode: whole ? Text.WordWrap : Text.NoWrap
+        maximumLineCount: whole ? 6 : 1
+        lineHeight: 1.25
         elide: Text.ElideRight
-        color: strip.app.mutedColor
+        color: whole && lineCount > 1 ? strip.app.textColor : strip.app.mutedColor
         opacity: 0.8
         font.family: "IBM Plex Mono"
         font.pixelSize: strip.app.scaledSize(11)

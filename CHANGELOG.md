@@ -4,6 +4,11 @@ What changed in Scaletta, newest first. Scaletta has no numbered release yet, so
 
 ## 2026-12-07
 
+### Changed
+
+- What belongs on a beat shows without a press: point at a beat and the first line of its note is under the strip. Pressing the beat's name shows the whole note, up to six lines, over the top of the text.
+- The six notes of *Narrative Legos* are written again from Ken Levine's talk, each saying what the talk means by that brick. The brick names are unchanged, so placements stay where they are.
+
 ### Fixed
 
 - A quoted line (`>`) can be read on every theme. It wore a fixed grey that all but vanished on a mid-toned page; it is now the text's own colour stepped back from the page, in italics as before.

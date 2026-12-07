@@ -536,6 +536,29 @@ private slots:
         QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Knock"_s);
     }
 
+    // What belongs on a beat is said under the strip whenever the beat is
+    // looked at: one line of it, and all of it once the beat's name is pressed.
+    void aBeatSaysWhatBelongsOnIt() {
+        Desk desk;
+        QVERIFY(desk.window);
+        QVERIFY(desk.openQuest());
+        QCOMPARE(desk.named(u"structureStrip"_s).size(), 1);
+        QQuickItem *strip = desk.named(u"structureStrip"_s).first();
+        // Nothing is said while the strip is left alone.
+        QVERIFY(desk.named(u"stripNote"_s).isEmpty());
+
+        // A key that moves the piece shows the words under the strip for a moment.
+        QTest::keyClick(desk.window, Qt::Key_Right, Qt::AltModifier);
+        QTRY_COMPARE(desk.named(u"stripNote"_s).size(), 1);
+        QQuickItem *note = desk.named(u"stripNote"_s).first();
+        QCOMPARE(note->property("text").toString(), u"Obstacles grow until the worst moment."_s);
+        QCOMPARE(note->property("maximumLineCount").toInt(), 1);
+
+        QVERIFY(strip->setProperty("refShown", true));
+        QCOMPARE(note->property("maximumLineCount").toInt(), 6);
+        QCOMPARE(note->property("text").toString(), u"Obstacles grow until the worst moment."_s);
+    }
+
     // Alt+C puts the keyboard on the checklists: arrows walk them, Space
     // ticks, Escape goes back to the text, and no letter lands in it.
     void theChecklistsAreTickedByKey() {
