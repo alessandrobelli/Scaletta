@@ -581,6 +581,22 @@ private slots:
         QTest::keyClick(desk.window, Qt::Key_Return, Qt::ControlModifier);
         QTRY_VERIFY(desk.backend.status().contains(u"Nobody"_s));
         QCOMPARE(desk.window->property("docTitle").toString(), u"Knock"_s);
+        // Pointing at it offers nothing, as there is nothing to open.
+        QRectF missing;
+        QMetaObject::invokeMethod(editor, "positionToRectangle", Q_RETURN_ARG(QRectF, missing), Q_ARG(int, 8));
+        QTest::mouseMove(desk.window, editor->mapToScene(missing.center() + QPointF(2, 0)).toPoint());
+        QTest::qWait(100);
+        QCOMPARE(editor->property("hoveredNoteLink").toString(), QString());
+        // A link that is found does offer it.
+        write(desk.quest, u"---\nbeats:\n  - Demo / Setup\n---\nAsk [[Row]] about it.\n"_s);
+        desk.backend.reloadFromDisk();
+        QTRY_COMPARE(desk.backend.documentText(), u"Ask [[Row]] about it.\n"_s);
+        QTRY_VERIFY(editor = qobject_cast<QQuickItem *>(desk.focused()));
+        QTest::qWait(50);
+        QRectF found;
+        QMetaObject::invokeMethod(editor, "positionToRectangle", Q_RETURN_ARG(QRectF, found), Q_ARG(int, 7));
+        QTest::mouseMove(desk.window, editor->mapToScene(found.center() + QPointF(2, 0)).toPoint());
+        QTRY_COMPARE(editor->property("hoveredNoteLink").toString(), u"Row"_s);
     }
 
     // Choosing a font gives the keyboard back to the text with its caret

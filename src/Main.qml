@@ -1987,6 +1987,8 @@ ApplicationWindow {
                     length;
                     return backend.noteLinkAt(cursorPosition);
                 }
+                property string linkNameUnderPointer: ""
+                property bool linkFoundUnderPointer: false
                 property real linkHoverX: 0
                 property real linkHoverY: 0
 
@@ -2040,12 +2042,21 @@ ApplicationWindow {
                         editor.linkHoverX = mouse.x;
                         editor.linkHoverY = mouse.y;
                         editor.hoveredLinkUrl = editor.linkUrlUnder(mouse.x, mouse.y);
-                        editor.hoveredNoteLink = editor.hoveredLinkUrl.length > 0
+                        // Only a link whose note can be found offers to open it,
+                        // as Ctrl and a click finds it.
+                        var name = editor.hoveredLinkUrl.length > 0
                             ? "" : editor.noteLinkUnder(mouse.x, mouse.y);
+                        if (name !== editor.linkNameUnderPointer) {
+                            editor.linkNameUnderPointer = name;
+                            editor.linkFoundUnderPointer = name.length > 0
+                                && win.vault.noteNamed(name, win.docPath).length > 0;
+                        }
+                        editor.hoveredNoteLink = editor.linkFoundUnderPointer ? name : "";
                     }
                     onExited: {
                         editor.hoveredLinkUrl = "";
                         editor.hoveredNoteLink = "";
+                        editor.linkNameUnderPointer = "";
                     }
                 }
 

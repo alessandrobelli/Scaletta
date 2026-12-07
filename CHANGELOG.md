@@ -22,6 +22,7 @@ What changed in Scaletta, newest first. Scaletta has no numbered release yet, so
 
 ### Fixed
 
+- Pointing at a `[[link]]` whose note cannot be found, such as one outside the project's folder, no longer offers to open it.
 - The caret no longer disappears after a font is chosen from the font list. Qt hid it when the text moved while the list had the keyboard, and did not show it again.
 - The small mark that shows a save climbs in four equal steps, as the logo does. At its small size, and on a screen with a fractional scale, one step rose more than the next.
 - The line under the strip that says what belongs on a beat opens and folds the whole note when clicked, as the beat's name does.
