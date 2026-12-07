@@ -741,7 +741,44 @@ QList<MarkdownHighlighter::InlineMarkup> MarkdownHighlighter::inlineMarkup(
         }
     }
 
+    // [[Note]] links to another note of the folder, as it does in Obsidian;
+    // [[Note|shown]] shows other words for it. What shows is the content,
+    // and everything else of the link is marker.
+    if (hasBracket && remaining.contains(QLatin1String("[["))) {
+        static const QRegularExpression noteRe(
+            QStringLiteral("\\[\\[([^\\[\\]|]+)(?:\\|([^\\[\\]]+))?\\]\\]"));
+        QRegularExpressionMatchIterator noteMatches = noteRe.globalMatch(remaining);
+        while (noteMatches.hasNext()) {
+            const QRegularExpressionMatch match = noteMatches.next();
+            const Span whole = span(match, 0);
+            const Span target = span(match, 1);
+            if (match.captured(1).trimmed().isEmpty())
+                continue;
+            const Span content = match.capturedLength(2) > 0 ? span(match, 2) : target;
+            const int contentEnd = content.start + content.length;
+            append({InlineKind::NoteLink, content,
+                    {{whole.start, content.start - whole.start},
+                     {contentEnd, whole.start + whole.length - contentEnd}},
+                    target});
+        }
+    }
+
     return markup;
+}
+
+QString MarkdownHighlighter::noteLinkAt(const QString &text, int position) {
+    if (position < 0 || position > text.length() || !text.contains(QLatin1String("[[")))
+        return {};
+    const QList<InlineMarkup> markup = inlineMarkup(text);
+    for (const InlineMarkup &item : markup) {
+        if (item.kind != InlineKind::NoteLink || position < item.markers[0].start
+                || position > item.markers[1].start + item.markers[1].length)
+            continue;
+        // [[Note#Heading]] is the note; a heading inside it is not followed.
+        const QString target = text.mid(item.destination.start, item.destination.length);
+        return target.section(QLatin1Char('#'), 0, 0).trimmed();
+    }
+    return {};
 }
 
 QString MarkdownHighlighter::linkUrlAt(const QString &text, int position) {

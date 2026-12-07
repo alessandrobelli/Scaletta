@@ -851,6 +851,17 @@ QString Backend::linkUrlAt(int position) const {
     return MarkdownHighlighter::linkUrlAt(block.text(), clamped - block.position());
 }
 
+QString Backend::noteLinkAt(int position) const {
+    if (!m_document)
+        return {};
+    const int clamped = qBound(0, position, m_document->characterCount() - 1);
+    const QTextBlock block = m_document->findBlock(clamped);
+    if (!block.isValid() || block.userState() >= MarkdownHighlighter::InsideFence
+            || block.previous().userState() >= MarkdownHighlighter::InsideFence)
+        return {};
+    return MarkdownHighlighter::noteLinkAt(block.text(), clamped - block.position());
+}
+
 int Backend::cursorPositionStep(int position, int direction) const
 {
     if (!m_document || direction == 0)
@@ -1496,6 +1507,7 @@ QStringList windowKeys() {
             "Escape", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Y", "Ctrl+F", "Ctrl+H", "Ctrl+G",
             "Ctrl+B", "Ctrl+I", "Ctrl+Shift+X", "Ctrl+K", "Ctrl+Shift+C",
             "Ctrl+=", "Ctrl++", "Ctrl+-", "Ctrl+0", "Ctrl+?", "Ctrl+/", "F1", "Meta+F", "F11",
+            "Ctrl+Return", "Ctrl+Enter",
         };
         for (int digit = 1; digit <= 9; ++digit) {
             list.append(QStringLiteral("Ctrl+%1").arg(digit));

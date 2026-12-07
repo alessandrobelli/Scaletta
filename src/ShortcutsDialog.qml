@@ -41,6 +41,7 @@ Dialog {
         { key: "Ctrl+Shift+Tab / Ctrl+PgUp", desc: qsTr("Previous Tab"), notes: true },
         { key: "Ctrl+1 … Ctrl+9", desc: qsTr("Go to Tab"), notes: true },
         { key: "Alt+1 … Alt+9", desc: qsTr("Go to View") },
+        { key: "Ctrl+Enter / Ctrl+Click", desc: qsTr("Open the Note a [[Link]] Names") },
         { key: "Escape", desc: qsTr("Back to the Text"), last: true },
         { key: "Ctrl+Z", desc: qsTr("Undo") },
         { key: "Ctrl+Shift+Z / Ctrl+Y", desc: qsTr("Redo") },

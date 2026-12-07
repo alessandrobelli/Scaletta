@@ -365,6 +365,57 @@ private slots:
                                      QStringLiteral("Projects/Homelab/Home network.md")}));
     }
 
+    void vaultFindsANoteByItsName() {
+        QTemporaryDir notes;
+        QTemporaryDir state;
+        writeNote(notes.path(), QStringLiteral("Inbox.md"));
+        writeNote(notes.path(), QStringLiteral("People/Keeper.md"));
+        writeNote(notes.path(), QStringLiteral("Places/Keeper.md"));
+        writeNote(notes.path(), QStringLiteral("Places/Harbour.md"));
+        QSettings settings(state.filePath(QStringLiteral("vault.ini")), QSettings::IniFormat);
+        Vault vault(nullptr, &settings);
+        vault.setFolder(notes.path());
+        const QDir root(notes.path());
+        const auto at = [&](const QString &relative) { return QDir::cleanPath(root.absoluteFilePath(relative)); };
+
+        // By its name alone, capitals aside, with or without ".md".
+        QCOMPARE(vault.noteNamed(QStringLiteral("inbox")), at(QStringLiteral("Inbox.md")));
+        QCOMPARE(vault.noteNamed(QStringLiteral("Harbour.md")), at(QStringLiteral("Places/Harbour.md")));
+        // A folder in the name settles which of two notes is meant.
+        QCOMPARE(vault.noteNamed(QStringLiteral("Places/Keeper")), at(QStringLiteral("Places/Keeper.md")));
+        // Without one, the note beside the one the link is in.
+        QCOMPARE(vault.noteNamed(QStringLiteral("Keeper"), at(QStringLiteral("Places/Harbour.md"))),
+                 at(QStringLiteral("Places/Keeper.md")));
+        QVERIFY(!vault.noteNamed(QStringLiteral("Keeper")).isEmpty());
+        // Nothing for a name no note has, nor for one that leads out.
+        QVERIFY(vault.noteNamed(QStringLiteral("Lighthouse")).isEmpty());
+        QVERIFY(vault.noteNamed(QStringLiteral("../Inbox")).isEmpty());
+        QVERIFY(vault.noteNamed(QString()).isEmpty());
+    }
+
+    void aNoteLinkNamesItsNote() {
+        const QString text = QStringLiteral("See [[Keeper - Trims the wick]] and [[Pilot|the old man]].");
+        QCOMPARE(MarkdownHighlighter::noteLinkAt(text, 10), QStringLiteral("Keeper - Trims the wick"));
+        // Against either end of it, as the caret sits after typing it.
+        QCOMPARE(MarkdownHighlighter::noteLinkAt(text, 4), QStringLiteral("Keeper - Trims the wick"));
+        QCOMPARE(MarkdownHighlighter::noteLinkAt(text, 31), QStringLiteral("Keeper - Trims the wick"));
+        // [[Name|shown]] opens Name; the words outside a link open nothing.
+        QCOMPARE(MarkdownHighlighter::noteLinkAt(text, text.indexOf(QStringLiteral("the old man"))), QStringLiteral("Pilot"));
+        QVERIFY(MarkdownHighlighter::noteLinkAt(text, 1).isEmpty());
+        QCOMPARE(MarkdownHighlighter::noteLinkAt(QStringLiteral("[[Keeper#Voice]]"), 3), QStringLiteral("Keeper"));
+        QVERIFY(MarkdownHighlighter::noteLinkAt(QStringLiteral("`[[Keeper]]`"), 4).isEmpty());
+        QVERIFY(MarkdownHighlighter::noteLinkAt(QStringLiteral("[[ ]]"), 2).isEmpty());
+
+        // Shown like a link, its brackets out of sight away from the caret.
+        const auto formats = highlightedFormats(QStringLiteral("a [[Bram|the man]] b"));
+        QVERIFY(formats.at(10).fontUnderline());
+        QCOMPARE(formats.at(10).foreground().color(), QColor(QStringLiteral("#5584aa")));
+        for (int i : {2, 3, 4, 7, 8, 16, 17})
+            QCOMPARE(formats.at(i).fontPointSize(), 1.0);
+        const auto plain = highlightedFormats(QStringLiteral("a [[Bram]] b"));
+        QVERIFY(plain.at(5).fontUnderline());
+    }
+
     void vaultRanksFileNameMatchesAboveFolderMatches() {
         // "home" is in both paths, but only one note is named for it.
         QVERIFY(Vault::score(QStringLiteral("home"), QStringLiteral("Home/Shopping list.md"))

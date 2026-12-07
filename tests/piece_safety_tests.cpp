@@ -536,6 +536,53 @@ private slots:
         QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Knock"_s);
     }
 
+    // A [[link]] in a piece opens the note it names with Ctrl+Enter while the
+    // caret is on it, and nothing is typed; off a link the keys are the text's.
+    void aLinkOpensTheNoteItNames() {
+        Desk desk;
+        QVERIFY(desk.window);
+        write(desk.quest, u"---\nbeats:\n  - Demo / Setup\n---\nAsk [[Row]] about it.\n"_s);
+        QVERIFY(desk.openQuest());
+        QCOMPARE(desk.backend.documentText(), u"Ask [[Row]] about it.\n"_s);
+        QQuickItem *editor = qobject_cast<QQuickItem *>(desk.focused());
+        QTRY_VERIFY(editor = qobject_cast<QQuickItem *>(desk.focused()));
+
+        editor->setProperty("cursorPosition", 1);
+        QTest::keyClick(desk.window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Knock"_s);
+
+        editor->setProperty("cursorPosition", 7);
+        QTRY_COMPARE(editor->property("noteLinkAtCaret").toString(), u"Row"_s);
+        QTest::keyClick(desk.window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Row"_s);
+        QCOMPARE(desk.backend.documentText(), u"Out past the buoy.\n"_s);
+        // The piece the link was in is as it was.
+        QCOMPARE(read(desk.quest), u"---\nbeats:\n  - Demo / Setup\n---\nAsk [[Row]] about it.\n"_s);
+
+        // Ctrl and a click on the link does the same; a plain click only
+        // puts the caret there.
+        QVERIFY(desk.openQuest());
+        QTRY_VERIFY(editor = qobject_cast<QQuickItem *>(desk.focused()));
+        QRectF box;
+        QMetaObject::invokeMethod(editor, "positionToRectangle", Q_RETURN_ARG(QRectF, box), Q_ARG(int, 7));
+        const QPoint onLink = editor->mapToScene(box.center() + QPointF(2, 0)).toPoint();
+        QTest::mouseClick(desk.window, Qt::LeftButton, Qt::NoModifier, onLink);
+        QTest::qWait(100);
+        QCOMPARE(desk.window->property("docTitle").toString(), u"Knock"_s);
+        QTest::mouseClick(desk.window, Qt::LeftButton, Qt::ControlModifier, onLink);
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Row"_s);
+
+        // A link to a note that is not there says so and opens nothing.
+        write(desk.quest, u"---\nbeats:\n  - Demo / Setup\n---\nAsk [[Nobody]] about it.\n"_s);
+        QVERIFY(desk.openQuest());
+        QTRY_COMPARE(desk.backend.documentText(), u"Ask [[Nobody]] about it.\n"_s);
+        QTRY_VERIFY(editor = qobject_cast<QQuickItem *>(desk.focused()));
+        editor->setProperty("cursorPosition", 8);
+        QTest::keyClick(desk.window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_VERIFY(desk.backend.status().contains(u"Nobody"_s));
+        QCOMPARE(desk.window->property("docTitle").toString(), u"Knock"_s);
+    }
+
     // What belongs on a beat is said under the strip whenever the beat is
     // looked at: one line of it, and all of it once the beat's name is pressed.
     void aBeatSaysWhatBelongsOnIt() {

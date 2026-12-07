@@ -444,6 +444,22 @@ ApplicationWindow {
         return vault.currentTab >= 0 ? vault.tabs[vault.currentTab] : "";
     }
 
+    // Opens the note a [[Name]] link names. The name is looked for among
+    // the notes Ctrl+O lists, then beside the note the link is in.
+    function followNoteLink(name) {
+        if (name.length === 0)
+            return false;
+        var from = vault.pathForUrl(backend.fileUrl);
+        var path = vault.noteNamed(name, from);
+        if (path.length === 0) {
+            backend.setStatus(qsTr("There is no note called “%1” here.").arg(name));
+            return true;
+        }
+        if (path !== vault.cleanPath(from))
+            openInTab(path, true, false);
+        return true;
+    }
+
     function rememberView() {
         var path = currentTabPath();
         if (path.length === 0)
@@ -854,6 +870,14 @@ ApplicationWindow {
     Shortcut {
         sequence: "Ctrl+O"
         onActivated: win.openNoteSwitcher()
+    }
+
+    // Only while the caret is on a [[link]]: anywhere else the keys are the
+    // text's own.
+    Shortcut {
+        sequences: ["Ctrl+Return", "Ctrl+Enter"]
+        enabled: editor.activeFocus && !win.popupOpen && editor.noteLinkAtCaret.length > 0
+        onActivated: win.followNoteLink(editor.noteLinkAtCaret)
     }
 
     // Any file at all, through the desktop's file chooser.
@@ -1767,6 +1791,12 @@ ApplicationWindow {
                 }
 
                 property string hoveredLinkUrl: ""
+                property string hoveredNoteLink: ""
+                readonly property string noteLinkAtCaret: {
+                    backend.pieceRevision;
+                    length;
+                    return backend.noteLinkAt(cursorPosition);
+                }
                 property real linkHoverX: 0
                 property real linkHoverY: 0
 
@@ -1790,6 +1820,27 @@ ApplicationWindow {
                     return "";
                 }
 
+                function noteLinkUnder(x, y) {
+                    var caret = positionAt(x, y);
+                    for (var position = Math.max(0, caret - 1);
+                         position <= caret && position < length; ++position) {
+                        var box = positionToRectangle(position);
+                        var next = positionToRectangle(position + 1);
+                        var edge = next.y === box.y
+                            ? next.x : box.x + writerFontMetrics.averageCharacterWidth;
+                        if (y >= box.y && y < box.y + box.height
+                                && x >= Math.min(box.x, edge) && x < Math.max(box.x, edge))
+                            return backend.noteLinkAt(position);
+                    }
+                    return "";
+                }
+
+                // Ctrl and a click on a [[link]] opens the note it names.
+                TapHandler {
+                    acceptedModifiers: Qt.ControlModifier
+                    onTapped: (point) => win.followNoteLink(editor.noteLinkUnder(point.position.x, point.position.y))
+                }
+
                 MouseArea {
                     anchors.fill: parent
                     acceptedButtons: Qt.NoButton
@@ -1799,12 +1850,17 @@ ApplicationWindow {
                         editor.linkHoverX = mouse.x;
                         editor.linkHoverY = mouse.y;
                         editor.hoveredLinkUrl = editor.linkUrlUnder(mouse.x, mouse.y);
+                        editor.hoveredNoteLink = editor.hoveredLinkUrl.length > 0
+                            ? "" : editor.noteLinkUnder(mouse.x, mouse.y);
                     }
-                    onExited: editor.hoveredLinkUrl = ""
+                    onExited: {
+                        editor.hoveredLinkUrl = "";
+                        editor.hoveredNoteLink = "";
+                    }
                 }
 
                 ToolTip {
-                    visible: editor.hoveredLinkUrl.length > 0
+                    visible: editor.hoveredLinkUrl.length > 0 || editor.hoveredNoteLink.length > 0
                     x: editor.linkHoverX + 12
                     y: editor.linkHoverY + 20
                     contentItem: Label {
@@ -1812,7 +1868,8 @@ ApplicationWindow {
                         // A destination is document text; AutoText would render
                         // one that looks like HTML instead of showing it.
                         textFormat: Text.PlainText
-                        text: editor.hoveredLinkUrl
+                        text: editor.hoveredLinkUrl.length > 0 ? editor.hoveredLinkUrl
+                            : qsTr("%1 · Ctrl and click to open").arg(editor.hoveredNoteLink)
                         font.family: backend.editorFont
                         font.pixelSize: win.scaledSize(12)
                         elide: Text.ElideMiddle

@@ -4,6 +4,10 @@ What changed in Scaletta, newest first. Scaletta has no numbered release yet, so
 
 ## 2026-12-07
 
+### Added
+
+- Links between notes: `[[Note name]]`, or `[[Note name|other words]]`, as Obsidian writes them. They show like a link with their brackets out of sight, pointing at one names the note, and `Ctrl`+click or `Ctrl+Enter` with the caret on it opens the note. A name is found among the notes `Ctrl+O` lists, then beside the note the link is in; a link to a note that is not there says so.
+
 ### Changed
 
 - What belongs on a beat shows without a press: point at a beat and the first line of its note is under the strip. Pressing the beat's name shows the whole note, up to six lines, over the top of the text.

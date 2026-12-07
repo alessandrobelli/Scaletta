@@ -59,6 +59,8 @@ ending:
 Someone knocks at the door that only opens at low tide.
 ```
 
+A note can point to another with `[[Note name]]`, or `[[Note name|other words]]` to show other words, as in Obsidian. The brackets stay out of sight until the caret is on them, and `Ctrl`+click or `Ctrl+Enter` opens the note. A star's note can list its passions this way, each passion being a note of its own on the Passion brick.
+
 While you write a piece, its frontmatter is kept out of sight. Scaletta only ever rewrites the lines of the key it sets; every other line of your frontmatter, and all of your text, is saved back byte for byte. Press `fields` next to the title to see and edit the frontmatter as text.
 
 The same care goes for the rest. `Scaletta.md` keeps every line of yours that is not one of its three lists. A file's byte-order mark and Windows line endings are kept. Frontmatter written in a form Scaletta cannot change safely is left as it is, and the status line says so. Nothing is rewritten when a file could not be read. Changes made outside, in another editor or by git, show when you come back to the window.
@@ -128,6 +130,7 @@ Everything from Omawrite, plus:
 | `Alt+S` | Choose the part's structure |
 | `Alt+F` | Show or hide the piece's fields |
 | `Ctrl+O` | Find a note of the project: its pieces, its structures and the notes directly in its folder |
+| `Ctrl`+click or `Ctrl+Enter` on a `[[link]]` | Open the note it names |
 | `Ctrl+T` | New note in a tab |
 | `Ctrl+=` / `Ctrl+-` | Text size |
 | `F1` | All shortcuts |

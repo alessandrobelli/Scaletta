@@ -54,6 +54,12 @@ public:
     // empty query lists the recently opened notes, then the rest by name.
     Q_INVOKABLE QVariantList search(const QString &query, int limit = 50) const;
 
+    // The note a [[Name]] link means, as an absolute path, or empty when
+    // there is none. A name is a note's file name without `.md`, with or
+    // without the folders above it, capitals aside. Of several notes with
+    // one name, the one beside `from`, the note the link is in, is meant.
+    Q_INVOKABLE QString noteNamed(const QString &name, const QString &from = {}) const;
+
     // Fuzzy score of a query against a note's relative path, or -1 when not
     // every query character appears in order. Positions are filled with the
     // matched characters of the path.

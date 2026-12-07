@@ -23,7 +23,7 @@ public:
         int length;
     };
 
-    enum class InlineKind { Bold, Italic, Strikethrough, Link };
+    enum class InlineKind { Bold, Italic, Strikethrough, Link, NoteLink };
 
     // Carried from block to block so a fenced run of code knows it is inside
     // one. Stored on the block, which is where Backend reads it.
@@ -44,6 +44,9 @@ public:
     // sits in.
     static QList<InlineMarkup> inlineMarkup(const QString &text);
     static QString linkUrlAt(const QString &text, int position);
+    // The note a [[Name]] or [[Name|shown]] link names, when the position is
+    // on the link or against either end of it. Empty otherwise.
+    static QString noteLinkAt(const QString &text, int position);
 
     // Inline code spans, backticks included.
     static QList<Span> codeSpans(const QString &text);

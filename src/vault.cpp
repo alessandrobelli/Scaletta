@@ -245,6 +245,47 @@ int Vault::score(const QString &query, const QString &relativePath, QList<int> *
     return std::max(result, 0);
 }
 
+QString Vault::noteNamed(const QString &name, const QString &from) const {
+    QString wanted = QDir::fromNativeSeparators(name.trimmed());
+    if (wanted.endsWith(QLatin1String(".md"), Qt::CaseInsensitive))
+        wanted.chop(3);
+    while (wanted.startsWith(QLatin1Char('/')))
+        wanted.remove(0, 1);
+    if (wanted.isEmpty() || wanted.contains(QLatin1String("..")))
+        return {};
+    const QString beside = from.isEmpty() ? QString() : QFileInfo(from).absolutePath();
+
+    if (enabled()) {
+        ensureScanned();
+        const QDir root(m_folder);
+        QString found;
+        for (const QString &relative : m_notes) {
+            const QString stem = relative.left(relative.lastIndexOf(QLatin1Char('.')));
+            const bool named = stem.compare(wanted, Qt::CaseInsensitive) == 0
+                || stem.endsWith(QLatin1Char('/') + wanted, Qt::CaseInsensitive);
+            if (!named)
+                continue;
+            const QString path = QDir::cleanPath(root.absoluteFilePath(relative));
+            if (!beside.isEmpty() && QFileInfo(path).absolutePath() == beside)
+                return path;
+            if (found.isEmpty())
+                found = path;
+        }
+        if (!found.isEmpty())
+            return found;
+    }
+    // Without a notes folder, or for a note the list does not hold, the
+    // link still means the note of that name beside this one.
+    if (!beside.isEmpty()) {
+        const QFileInfoList files = QDir(beside).entryInfoList({QStringLiteral("*.md")}, QDir::Files);
+        for (const QFileInfo &file : files) {
+            if (file.completeBaseName().compare(wanted, Qt::CaseInsensitive) == 0)
+                return file.absoluteFilePath();
+        }
+    }
+    return {};
+}
+
 QVariantList Vault::search(const QString &query, int limit) const {
     ensureScanned();
     struct Hit {
