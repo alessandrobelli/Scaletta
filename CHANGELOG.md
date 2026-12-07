@@ -2,6 +2,14 @@
 
 What changed in Scaletta, newest first. Scaletta has no numbered release yet, so the changes are grouped by date.
 
+## 2026-12-07
+
+### Fixed
+
+- A quoted line (`>`) can be read on every theme. It wore a fixed grey that all but vanished on a mid-toned page; it is now the text's own colour stepped back from the page, in italics as before.
+- The marks of the syntax (`#`, `>`, a list's dash or number, a rule, a code fence) follow the theme in the same way: they still recede, and can be made out on any page.
+- The search match the caret is on is written in dark ink on its bright highlight.
+
 ## 2026-12-06
 
 The work of a review of three things: that nothing you wrote can be lost or altered, that the app stays quick in a large project, and that every page can be used without surprises. With it come keys for working on a piece without the pointer.

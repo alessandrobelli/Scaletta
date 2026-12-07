@@ -8,6 +8,7 @@
 #include <QTextDocument>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,31 @@ bool hasInlineDelimiters(const QString &text) {
         || text.contains(QLatin1Char('[')) || text.contains(QLatin1Char('~'));
 }
 
+// How far apart two colours are for the eye, from 1 (the same) to 21.
+qreal contrast(const QColor &a, const QColor &b) {
+    const auto light = [](const QColor &c) {
+        const auto channel = [](qreal v) { return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * channel(c.redF()) + 0.7152 * channel(c.greenF()) + 0.0722 * channel(c.blueF());
+    };
+    const qreal high = std::max(light(a), light(b));
+    const qreal low = std::min(light(a), light(b));
+    return (high + 0.05) / (low + 0.05);
+}
+
+// The text's colour stepped back towards the page, as far as it can go and
+// still stand `wanted` clear of it. A fixed grey cannot do this: the page is
+// the theme's, and a grey that recedes on black disappears on slate.
+QColor steppedBack(const QColor &page, const QColor &ink, qreal wanted) {
+    for (int step = 6; step < 20; ++step) {
+        const qreal t = step / 20.0;
+        const QColor mixed(int(page.red() + (ink.red() - page.red()) * t + 0.5),
+                           int(page.green() + (ink.green() - page.green()) * t + 0.5),
+                           int(page.blue() + (ink.blue() - page.blue()) * t + 0.5));
+        if (contrast(mixed, page) >= wanted)
+            return mixed;
+    }
+    return ink;
+}
 } // namespace
 
 MarkdownHighlighter::MarkdownHighlighter(QTextDocument *document)
@@ -172,15 +198,17 @@ void MarkdownHighlighter::setCaret(int position) {
 }
 
 void MarkdownHighlighter::rebuildFormats() {
-    const QColor marker = m_darkMode ? QColor(QStringLiteral("#4f525a"))
-                                     : QColor(QStringLiteral("#aeb1b5"));
     const QColor background = !m_customBackground.isEmpty() ? QColor(m_customBackground)
         : (m_darkMode ? QColor(QStringLiteral("#101010")) : QColor(QStringLiteral("#ffffff")));
     const QColor text = !m_customForeground.isEmpty() ? QColor(m_customForeground)
         : (m_darkMode ? QColor(QStringLiteral("#eeeeee")) : QColor(QStringLiteral("#222324")));
     const QColor link = !m_customAccent.isEmpty() ? QColor(m_customAccent)
         : (m_darkMode ? QColor(QStringLiteral("#5584aa")) : QColor(QStringLiteral("#2077b2")));
-    const QColor quote = marker;
+    // The marks of the syntax (`#`, `>`, a list's dash or number, a rule, a
+    // fence) recede but can still be made out; a quote is text to read, so it
+    // stands clearer, and still a step back from the body.
+    const QColor marker = steppedBack(background, text, 3.2);
+    const QColor quote = steppedBack(background, text, 5.0);
 
     m_markerFormat = QTextCharFormat();
     m_markerFormat.setForeground(marker);
@@ -233,6 +261,9 @@ void MarkdownHighlighter::rebuildFormats() {
     m_currentSearchFormat = QTextCharFormat();
     m_currentSearchFormat.setBackground(m_darkMode ? QColor(QStringLiteral("#b36b20"))
                                                    : QColor(QStringLiteral("#ffad42")));
+    // Light text on the brighter of the two highlights is hard to read, so
+    // the match the caret is on is written in the dark of the page.
+    m_currentSearchFormat.setForeground(QColor(QStringLiteral("#101010")));
 }
 
 void MarkdownHighlighter::highlightBlock(const QString &text) {
@@ -420,14 +451,16 @@ void MarkdownHighlighter::highlightSearch(const QString &text) {
     const int length = m_searchQuery.length();
     for (const int from : findMatches(text, m_searchPattern)) {
         const int documentStart = currentBlock().position() + from;
-        const QBrush background = documentStart == m_currentMatchStart
-            ? m_currentSearchFormat.background()
-            : m_searchFormat.background();
+        const bool current = documentStart == m_currentMatchStart;
+        const QBrush background = current ? m_currentSearchFormat.background()
+                                          : m_searchFormat.background();
         for (int i = from; i < from + length; ++i) {
             QTextCharFormat format = this->format(i);
             if (format == m_hiddenMarkerFormat)
                 continue;
             format.setBackground(background);
+            if (current)
+                format.setForeground(m_currentSearchFormat.foreground());
             setFormat(i, 1, format);
         }
     }

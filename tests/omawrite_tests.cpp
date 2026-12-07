@@ -1,3 +1,4 @@
+#include <cmath>
 #include <QtTest>
 #include <QScopeGuard>
 #include <QThreadPool>
@@ -1944,11 +1945,12 @@ private slots:
                 QCOMPARE(formats.at(i).fontPointSize(), 1.0);
         }
         // In it or against either end, they show, still in the marker colour.
+        const QColor marker = highlightedFormats(QStringLiteral("# head")).at(0).foreground().color();
         for (int caret : {2, 3, 4, 5, 7}) {
             const auto formats = highlightedFormats(text, caret);
             for (int i : {2, 3, 5, 6}) {
                 QVERIFY(formats.at(i).fontPointSize() != 1.0);
-                QCOMPARE(formats.at(i).foreground().color(), QColor(QStringLiteral("#4f525a")));
+                QCOMPARE(formats.at(i).foreground().color(), marker);
             }
             QCOMPARE(formats.at(4).fontWeight(), int(QFont::Bold));
         }
@@ -2104,6 +2106,67 @@ private slots:
                 QVERIFY(format.fontPointSize() != 1.0);
             }
         }
+    }
+
+    void aQuoteCanBeReadOnAnyPage() {
+        // Page and text of the two built-in looks and of a mid-toned theme,
+        // where the marker grey a quote once wore all but vanished.
+        const QList<std::pair<QString, QString>> looks{{QStringLiteral("#101010"), QStringLiteral("#eeeeee")},
+                                                       {QStringLiteral("#ffffff"), QStringLiteral("#222324")},
+                                                       {QStringLiteral("#293033"), QStringLiteral("#f4ead2")}};
+        const auto light = [](const QColor &c) {
+            const auto channel = [](qreal v) { return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+            return 0.2126 * channel(c.redF()) + 0.7152 * channel(c.greenF()) + 0.0722 * channel(c.blueF());
+        };
+        const auto contrast = [&](const QColor &a, const QColor &b) {
+            const qreal high = std::max(light(a), light(b)), low = std::min(light(a), light(b));
+            return (high + 0.05) / (low + 0.05);
+        };
+        for (const auto &[page, ink] : looks) {
+            QTextDocument document;
+            document.setPlainText(QStringLiteral("> a quoted line\n- an item\n3. a third"));
+            MarkdownHighlighter highlighter(&document);
+            highlighter.setTheme(QColor(page).lightness() < 128, page, ink, "#5584aa", "#23372b");
+            highlighter.rehighlight();
+            const auto colourAt = [&](int line, int at) {
+                QColor found;
+                for (const auto &range : document.findBlockByNumber(line).layout()->formats()) {
+                    if (range.start <= at && range.start + range.length > at)
+                        found = range.format.foreground().color();
+                }
+                return found;
+            };
+            const QColor quote = colourAt(0, 4);
+            QVERIFY2(contrast(quote, QColor(page)) >= 4.5, qPrintable(page));
+            // And still a step back from the body.
+            QVERIFY2(contrast(quote, QColor(page)) < contrast(QColor(ink), QColor(page)) * 0.7, qPrintable(page));
+            // The marks recede further, and can still be made out: the `>`,
+            // a list's dash, the number of a numbered item.
+            for (const QColor &mark : {colourAt(0, 0), colourAt(1, 0), colourAt(2, 0)}) {
+                QVERIFY2(contrast(mark, QColor(page)) >= 3.0, qPrintable(page));
+                QVERIFY2(contrast(mark, QColor(page)) < contrast(quote, QColor(page)), qPrintable(page));
+            }
+        }
+    }
+
+    void theMatchTheCaretIsOnCanBeRead() {
+        QTextDocument document;
+        document.setPlainText(QStringLiteral("find me and find me"));
+        MarkdownHighlighter highlighter(&document);
+        highlighter.setTheme(true, "#293033", "#f4ead2", "#dc8c5b", "#343d41");
+        highlighter.setSearch(QStringLiteral("find"), 0);
+        highlighter.rehighlight();
+        QTextCharFormat current, other;
+        for (const auto &range : document.firstBlock().layout()->formats()) {
+            if (range.start <= 1 && range.start + range.length > 1)
+                current = range.format;
+            if (range.start <= 13 && range.start + range.length > 13)
+                other = range.format;
+        }
+        QVERIFY(current.background().color() != other.background().color());
+        // Dark ink on the bright highlight; the other matches keep the text's colour.
+        QVERIFY(current.foreground().color().lightness() < 40);
+        QVERIFY(other.foreground().style() == Qt::NoBrush || other.foreground().color().lightness() > 150);
     }
 
     void mergesInlineStylesWithTheBlock() {
