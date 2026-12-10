@@ -11,7 +11,12 @@ What changed in Scaletta, newest first. Scaletta has no numbered release yet, so
 
 ### Changed
 
-- Scaletta builds without the desktop portal, the first step towards Windows: there the open, save and folder dialogs are the system's own, light or dark follows the system, and the language follows the system's when Scaletta has it. Nothing changes on Linux.
+- Scaletta builds without the desktop portal, the first step towards Windows: there the open, save and folder dialogs are the system's own, light or dark follows the system, and the language follows the system's when Scaletta has it. Nothing changes on Linux. Each push now also builds and tests Scaletta on Windows and packs it into a zip that runs without installing anything.
+
+### Fixed
+
+- On Windows, notes kept their own line endings only on Linux: a save wrote `\r\n` for every `\n`. Notes are now read and written byte for byte, and a note with Windows line endings keeps them on both.
+- On Windows, Scaletta would have hung at start on a computer without Omarchy's settings folder: looking for the nearest folder that exists never stopped at the top of a drive.
 
 ## 2026-12-07
 

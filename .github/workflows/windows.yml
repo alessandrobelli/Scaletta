@@ -28,16 +28,44 @@ jobs:
           target: desktop
           arch: win64_msvc2022_64
           cache: true
+          # aqtinstall 3.3.0 cannot read the repository layout Qt 6.11 and
+          # later use; support is merged but not released, so this pins the
+          # commit that has it. Back to a release once one carries it.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
       - name: Build
         run: |
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          # Whichever Visual Studio the runner has; Qt's MSVC 2022 build
+          # works with later ones, which keep the same ABI.
+          & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property displayName
+          cmake --version
+          cmake -S . -B build -A x64
           cmake --build build --config Release --parallel
 
       - name: Test
         env:
           QT_QPA_PLATFORM: offscreen
+          # The app sets its own style; suites that do not would get the
+          # native Windows one, which refuses the custom controls.
+          QT_QUICK_CONTROLS_STYLE: Fusion
+          # The offscreen platform looks for fonts here, not in Windows'.
+          QT_QPA_FONTDIR: C:\Windows\Fonts
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+
+      - name: Show what a failing suite said
+        if: failure()
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_CONTROLS_STYLE: Fusion
+          # The offscreen platform looks for fonts here, not in Windows'.
+          QT_QPA_FONTDIR: C:\Windows\Fonts
+        run: |
+          foreach ($suite in 'piece_tests', 'piece_safety_tests', 'omawrite_tests') {
+            Write-Host "===== $suite"
+            & "build/Release/$suite.exe" -o "$suite.txt,txt" | Out-Null
+            Write-Host ("exit code 0x{0:X8}" -f $LASTEXITCODE)
+            Get-Content "$suite.txt" | Where-Object { $_ -match '^(FAIL!|Totals|   Actual|   Expected|.*failure location)' } | ForEach-Object { Write-Host $_ }
+          }
 
       - name: Pack
         # The app, the Qt it needs, and the Visual C++ runtime beside it, so

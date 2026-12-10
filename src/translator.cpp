@@ -125,8 +125,14 @@ void Translator::reload() {
     // first pick creates it, and maybe its directory; watch the nearest
     // existing directory too and re-arm every time.
     QString directory = QFileInfo(m_languageFile).absolutePath();
-    while (!QFileInfo::exists(directory) && directory != "/")
-        directory = QFileInfo(directory).absolutePath();
+    // Up to the nearest folder that exists, stopping at the top: "/" here,
+    // "C:/" on Windows, where a test of "/" alone would never end.
+    while (!QFileInfo::exists(directory)) {
+        const QString parent = QFileInfo(directory).absolutePath();
+        if (parent == directory)
+            break;
+        directory = parent;
+    }
     m_watcher.addPath(directory);
     if (QFileInfo::exists(m_languageFile))
         m_watcher.addPath(m_languageFile);
@@ -137,7 +143,7 @@ void Translator::reload() {
     // No Omarchy here to say the language: the system's own is followed.
     if (!QFileInfo::exists(m_languageFile)) {
         const QString system = QLocale::system().name().section(QLatin1Char('_'), 0, 0);
-        if (!system.isEmpty() && system != QLatin1String("C"))
+        if (!system.isEmpty() && QFileInfo::exists(m_catalogDirectory + "/" + system + ".json"))
             language = system;
     }
 #endif

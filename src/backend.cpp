@@ -1343,7 +1343,9 @@ void Backend::saveTo(const QUrl &url) {
     // Without a temporary file beside it, as in a folder only the file itself
     // may be written in, write the file in place rather than fail.
     file.setDirectWriteFallback(true);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+    // Not in text mode: the line endings are the file's own, kept below, and
+    // Windows' text mode would turn every \n into \r\n.
+    if (!file.open(QIODevice::WriteOnly)) {
         setNotice(tr("Could not save %1.").arg(targetName));
         emit saveFailed();
         return;
@@ -1483,7 +1485,7 @@ bool Backend::diskMatchesKnownContents() const {
     if (!m_hasKnownFileContents)
         return false;
     QFile file(m_fileUrl.toLocalFile());
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+    if (!file.open(QIODevice::ReadOnly))
         return false;
     QByteArray disk = file.readAll();
     // The known contents are held without carriage returns, as read.
@@ -2038,7 +2040,7 @@ void Backend::restoreRecovery() {
     const QUrl recoveredUrl(recovery.value(QStringLiteral("fileUrl")).toString());
     loadFileText(recovery.value(QStringLiteral("text")).toString(), recoveredUrl);
     QFile diskFile(recoveredUrl.toLocalFile());
-    if (recoveredUrl.isLocalFile() && diskFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    if (recoveredUrl.isLocalFile() && diskFile.open(QIODevice::ReadOnly)) {
         const QByteArray contents = diskFile.readAll();
         setKnownFile(contents, QString::fromUtf8(contents));
     } else {
@@ -2117,8 +2119,15 @@ QString Backend::tomlValue(const QString &text) {
     return close < 0 ? value : value.mid(1, close - 1);
 }
 
+// Omarchy keeps its theme under the home folder HOME names, as Linux reads
+// it; on Windows Qt asks the system instead, and a test's HOME is ignored.
+static QString omarchyHome() {
+    const QString home = qEnvironmentVariable("HOME");
+    return home.isEmpty() ? QDir::homePath() : home;
+}
+
 void Backend::loadOmarchyTheme() {
-    const QString colorsPath = QDir::homePath()
+    const QString colorsPath = omarchyHome()
         + QStringLiteral("/.local/state/omarchy/current/theme/colors.toml");
     QString themeMode;
     QString background;
@@ -2237,7 +2246,7 @@ void Backend::watchOmarchyTheme() {
     if (!watched.isEmpty())
         m_themeWatcher.removePaths(watched);
 
-    const QString currentDir = QDir::homePath()
+    const QString currentDir = omarchyHome()
         + QStringLiteral("/.local/state/omarchy/current");
     const QString themeDir = currentDir + QStringLiteral("/theme");
     const QString colorsPath = themeDir + QStringLiteral("/colors.toml");
