@@ -12,7 +12,7 @@ endif()
 # Widgets and PrintSupport are for the system print dialog, which is why the
 # app runs a QApplication rather than a QGuiApplication.
 find_package(Qt6 REQUIRED COMPONENTS
-  Core Gui Concurrent Widgets PrintSupport Qml Quick QuickControls2 Test GuiPrivate)
+  Core Gui Concurrent Network Widgets PrintSupport Qml Quick QuickControls2 Test GuiPrivate)
 # The desktop portal (file dialogs, light or dark, text size) is reached
 # over D-Bus on Linux; elsewhere the system's own dialogs and settings are
 # asked through Qt.
@@ -30,7 +30,7 @@ list(REMOVE_ITEM omawrite_sources ${CMAKE_SOURCE_DIR}/src/main.cpp)
 add_library(omawrite_core STATIC ${omawrite_sources})
 target_include_directories(omawrite_core PUBLIC src)
 target_link_libraries(omawrite_core PUBLIC
-  Qt6::Core Qt6::Gui Qt6::Concurrent Qt6::Widgets Qt6::PrintSupport
+  Qt6::Core Qt6::Gui Qt6::Concurrent Qt6::Network Qt6::Widgets Qt6::PrintSupport
   Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 if(SCALETTA_DBUS)
   target_link_libraries(omawrite_core PUBLIC Qt6::DBus)
@@ -73,7 +73,13 @@ set_tests_properties(piece_tests PROPERTIES
 
 # Cases from an adversarial review of everything that rewrites the writer's
 # files: each one is a way a note was once lost or changed without asking.
-foreach(suite project_safety_tests piece_safety_tests)
+# project_safety_tests makes pipes, symbolic links and unreadable files the
+# POSIX way, so it is built where those exist.
+set(safety_suites piece_safety_tests)
+if(UNIX)
+  list(PREPEND safety_suites project_safety_tests)
+endif()
+foreach(suite ${safety_suites})
   add_executable(${suite} tests/${suite}.cpp)
   target_link_libraries(${suite} PRIVATE omawrite_core Qt6::Test)
   add_test(NAME ${suite} COMMAND ${suite})

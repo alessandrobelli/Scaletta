@@ -24,6 +24,7 @@
 #include <QScreen>
 #include <QSettings>
 #include "project.h"
+#include "updatechecker.h"
 #include "vault.h"
 #include <QStandardPaths>
 #include <QStringDecoder>
@@ -259,7 +260,8 @@ QString Backend::normalizedLinkUrl(const QString &clipboardText) {
 }
 
 Backend::Backend(QObject *parent)
-    : QObject(parent), m_vault(new Vault(this)), m_project(new Project(this)) {
+    : QObject(parent), m_vault(new Vault(this)), m_project(new Project(this)),
+      m_updates(new UpdateChecker(this)) {
     // One folder serves both: Ctrl+O searches it, and the project's settings,
     // structures and pieces live in it.
     m_project->setFolder(m_vault->folder());

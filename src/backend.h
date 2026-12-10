@@ -21,8 +21,10 @@ class QWindow;
 class QLockFile;
 class Vault;
 class Project;
+class UpdateChecker;
 Q_MOC_INCLUDE("vault.h")
 Q_MOC_INCLUDE("project.h")
+Q_MOC_INCLUDE("updatechecker.h")
 
 class Backend : public QObject {
     Q_OBJECT
@@ -51,6 +53,7 @@ class Backend : public QObject {
     Q_PROPERTY(Vault *vault READ vault CONSTANT)
     // The writing project in that folder: its structures, pieces and counts.
     Q_PROPERTY(Project *project READ project CONSTANT)
+    Q_PROPERTY(UpdateChecker *updates READ updates CONSTANT)
     // A piece of the project shows without its frontmatter, which is where
     // its place in the structure and its ticked checklist items are kept.
     Q_PROPERTY(bool pieceMode READ pieceMode NOTIFY pieceChanged)
@@ -73,6 +76,7 @@ public:
     void setParentWindow(QWindow *window);
     Vault *vault() const { return m_vault; }
     Project *project() const { return m_project; }
+    UpdateChecker *updates() const { return m_updates; }
     bool pieceMode() const { return m_pieceMode; }
     int pieceRevision() const { return m_pieceRevision; }
     bool showFields() const { return m_showFields; }
@@ -326,6 +330,7 @@ private:
     QString m_editorFont;
     Vault *m_vault = nullptr;
     Project *m_project = nullptr;
+    UpdateChecker *m_updates = nullptr;
     bool m_pieceMode = false;
     bool m_showFields = false;
     int m_pieceRevision = 0;

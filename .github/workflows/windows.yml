@@ -1,0 +1,63 @@
+name: Windows
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Build, test and pack for Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        # The same Qt as the Linux build, from Qt's own servers.
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.1'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          cmake --build build --config Release --parallel
+
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+
+      - name: Pack
+        # The app, the Qt it needs, and the Visual C++ runtime beside it, so
+        # the zip runs on a Windows that has nothing installed.
+        run: |
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(scaletta VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $dir = "dist/Scaletta"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item build/Release/scaletta.exe $dir
+          windeployqt --release --qmldir src --no-translations --no-system-d3d-compiler --no-opengl-sw "$dir/scaletta.exe"
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          Copy-Item "$($crt.FullName)\*.dll" $dir
+          Copy-Item LICENSE* $dir -ErrorAction SilentlyContinue
+          Compress-Archive -Path $dir -DestinationPath "dist/Scaletta-$version-windows-x64.zip"
+          "ZIP=Scaletta-$version-windows-x64" | Out-File -Append $env:GITHUB_ENV
+
+      - name: Keep the zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP }}
+          path: dist/${{ env.ZIP }}.zip
+          retention-days: 30

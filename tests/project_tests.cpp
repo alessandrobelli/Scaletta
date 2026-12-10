@@ -5,6 +5,7 @@
 
 #include "frontmatter.h"
 #include "project.h"
+#include "updatechecker.h"
 
 using namespace Qt::StringLiterals;
 
@@ -997,6 +998,27 @@ private slots:
     // A rename gives each link to the note its new name, and keeps what
     // follows the name, the spaces inside the brackets, Windows line endings
     // and anything in code.
+    void theLatestReleaseIsReadBesideTheRunningVersion() {
+        auto read = [](int status, const char *body, const char *current) {
+            return UpdateChecker::readRelease(status, QByteArray(body), QString::fromLatin1(current));
+        };
+        const char *release = "{\"tag_name\": \"v0.2.0\", \"html_url\": \"https://github.com/alessandrobelli/scaletta/releases/tag/v0.2.0\"}";
+        QVariantMap newer = read(200, release, "0.1.0");
+        QCOMPARE(newer.value("state").toString(), QStringLiteral("newer"));
+        QCOMPARE(newer.value("version").toString(), QStringLiteral("0.2.0"));
+        QCOMPARE(newer.value("url").toUrl().path(), QStringLiteral("/alessandrobelli/scaletta/releases/tag/v0.2.0"));
+        QCOMPARE(read(200, release, "0.2.0").value("state").toString(), QStringLiteral("current"));
+        // 0.10 is after 0.9, not before it as text would have it.
+        QCOMPARE(read(200, "{\"tag_name\": \"0.10.0\"}", "0.9.1").value("state").toString(), QStringLiteral("newer"));
+        QCOMPARE(read(200, "{\"tag_name\": \"0.9.1\"}", "0.10.0").value("state").toString(), QStringLiteral("current"));
+        QCOMPARE(read(404, "{}", "0.1.0").value("state").toString(), QStringLiteral("none"));
+        QCOMPARE(read(200, "not json", "0.1.0").value("state").toString(), QStringLiteral("failed"));
+        QCOMPARE(read(403, "{\"message\": \"rate limited\"}", "0.1.0").value("state").toString(), QStringLiteral("failed"));
+        // Only GitHub's own page is ever opened.
+        const QUrl elsewhere = read(200, "{\"tag_name\": \"v9\", \"html_url\": \"https://example.com/x.exe\"}", "0.1.0").value("url").toUrl();
+        QCOMPARE(elsewhere, QUrl(QStringLiteral("https://github.com/alessandrobelli/scaletta/releases")));
+    }
+
     void noteLinksTakeANewName() {
         const QString text = u"See [[Keeper]] and [[keeper|him again]], [[Keeper#Voice]], ![[Keeper]].\r\n"
                              "[[ Keeper ]] [[People/Keeper]] [[Keeper's lamp]] [[Bram]]\r\n"

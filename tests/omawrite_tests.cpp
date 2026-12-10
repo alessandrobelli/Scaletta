@@ -4558,6 +4558,9 @@ private slots:
     }
 
     void savesInAFolderItCannotWriteNewFilesIn() {
+#ifdef Q_OS_WIN
+        QSKIP("Windows has no read-only folders for owner permissions to make.");
+#endif
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         const QString path = directory.filePath(QStringLiteral("shared.md"));

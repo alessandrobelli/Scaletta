@@ -685,16 +685,58 @@ Flickable {
             }
         }
 
-        // Which build this is, to say when something goes wrong.
-        Text {
-            objectName: "appVersion"
-            visible: Qt.application.version.length > 0
+        // Which build this is, to say when something goes wrong, and, where
+        // Scaletta is not updated by a package (Windows), whether a newer
+        // one is out: asked only when pressed.
+        Row {
+            readonly property var updates: backend.updates
             topPadding: settings.app.scaledSize(32)
             bottomPadding: settings.app.scaledSize(24)
-            text: qsTr("Scaletta %1").arg(Qt.application.version)
-            color: settings.app.mutedColor
-            font.family: "IBM Plex Mono"
-            font.pixelSize: settings.app.scaledSize(11)
+            spacing: settings.app.scaledSize(16)
+            Text {
+                id: versionText
+                objectName: "appVersion"
+                visible: Qt.application.version.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Scaletta %1").arg(Qt.application.version)
+                color: settings.app.mutedColor
+                font.family: "IBM Plex Mono"
+                font.pixelSize: settings.app.scaledSize(11)
+            }
+            WordButton {
+                objectName: "checkUpdates"
+                app: settings.app
+                anchors.verticalCenter: parent.verticalCenter
+                visible: parent.updates.offered && parent.updates.state !== "checking"
+                         && parent.updates.state !== "newer"
+                text: qsTr("check for updates")
+                pixelSize: 11
+                onClicked: backend.updates.check()
+            }
+            WordButton {
+                objectName: "downloadUpdate"
+                app: settings.app
+                anchors.verticalCenter: parent.verticalCenter
+                visible: parent.updates.offered && parent.updates.state === "newer"
+                text: qsTr("download %1").arg(parent.updates.latestVersion)
+                pixelSize: 11
+                onClicked: Qt.openUrlExternally(backend.updates.downloadUrl)
+            }
+            Text {
+                objectName: "updateState"
+                anchors.verticalCenter: parent.verticalCenter
+                readonly property string state: parent.updates.offered ? parent.updates.state : "idle"
+                visible: text.length > 0
+                text: state === "checking" ? qsTr("checking…")
+                    : state === "current" ? qsTr("up to date")
+                    : state === "newer" ? qsTr("%1 is out").arg(parent.updates.latestVersion)
+                    : state === "none" ? qsTr("no release yet")
+                    : state === "failed" ? qsTr("could not reach GitHub")
+                    : ""
+                color: state === "newer" ? settings.app.textColor : settings.app.mutedColor
+                font.family: "IBM Plex Mono"
+                font.pixelSize: settings.app.scaledSize(11)
+            }
         }
     }
 }

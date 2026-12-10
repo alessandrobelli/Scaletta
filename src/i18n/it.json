@@ -334,5 +334,12 @@
   "There is already a note called “%1” here.": "Qui c'è già una nota chiamata “%1”.",
   "enter · esc": "invio · esc",
   "rename": "rinomina",
-  "Scaletta %1": "Scaletta %1"
+  "Scaletta %1": "Scaletta %1",
+  "check for updates": "cerca aggiornamenti",
+  "download %1": "scarica la %1",
+  "checking…": "controllo…",
+  "up to date": "aggiornato",
+  "%1 is out": "è uscita la %1",
+  "no release yet": "ancora nessuna versione",
+  "could not reach GitHub": "impossibile raggiungere GitHub"
 }

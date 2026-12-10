@@ -7,6 +7,7 @@ What changed in Scaletta, newest first. Scaletta has no numbered release yet, so
 ### Added
 
 - A version number, 0.1.0 to begin with, shown at the end of Settings.
+- On Windows, `check for updates` beside the version asks GitHub, when pressed and only then, whether a newer release is out, and offers to download it from the release page. On Linux a package does the updating.
 
 ### Changed
 
