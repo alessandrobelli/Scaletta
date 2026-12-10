@@ -29,6 +29,7 @@ int main(int argc, char *argv[]) {
 
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("scaletta"));
+    app.setApplicationVersion(QStringLiteral(SCALETTA_VERSION));
     app.setDesktopFileName(QStringLiteral("scaletta"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("scaletta")));
 

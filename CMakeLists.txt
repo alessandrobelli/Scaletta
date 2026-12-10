@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(scaletta LANGUAGES CXX)
+project(scaletta VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -44,6 +44,8 @@ else()
 endif()
 
 add_executable(scaletta src/main.cpp src/resources.qrc)
+# The one place the version is said; the app shows it in Settings.
+target_compile_definitions(scaletta PRIVATE SCALETTA_VERSION="${PROJECT_VERSION}")
 target_link_libraries(scaletta PRIVATE omawrite_core)
 
 # The tests read the QML they drive straight from src/.

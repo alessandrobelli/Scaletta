@@ -2,6 +2,16 @@
 
 What changed in Scaletta, newest first. Scaletta has no numbered release yet, so the changes are grouped by date.
 
+## 2026-12-10
+
+### Added
+
+- A version number, 0.1.0 to begin with, shown at the end of Settings.
+
+### Changed
+
+- Scaletta builds without the desktop portal, the first step towards Windows: there the open, save and folder dialogs are the system's own, light or dark follows the system, and the language follows the system's when Scaletta has it. Nothing changes on Linux.
+
 ## 2026-12-07
 
 ### Added

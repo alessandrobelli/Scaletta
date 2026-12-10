@@ -684,5 +684,17 @@ Flickable {
                 }
             }
         }
+
+        // Which build this is, to say when something goes wrong.
+        Text {
+            objectName: "appVersion"
+            visible: Qt.application.version.length > 0
+            topPadding: settings.app.scaledSize(32)
+            bottomPadding: settings.app.scaledSize(24)
+            text: qsTr("Scaletta %1").arg(Qt.application.version)
+            color: settings.app.mutedColor
+            font.family: "IBM Plex Mono"
+            font.pixelSize: settings.app.scaledSize(11)
+        }
     }
 }
