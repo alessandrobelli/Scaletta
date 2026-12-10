@@ -29,15 +29,18 @@
 #include "translator.h"
 #include "vault.h"
 
+#ifdef SCALETTA_DBUS
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
+#endif
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
 
+#ifdef SCALETTA_DBUS
 class FakePortalRequest : public QObject {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.freedesktop.portal.Request")
@@ -99,6 +102,7 @@ private:
     QString m_clientService;
     FakePortalRequest *m_request;
 };
+#endif // SCALETTA_DBUS
 
 // Wraps the active platform theme and swaps the keys for the next and
 // previous character, as a theme like KDE Plasma's or qt6ct may change them.
@@ -2827,6 +2831,7 @@ private slots:
         QCOMPARE(openDialogSpy.count(), 1);
     }
 
+#ifdef SCALETTA_DBUS
     void portalFilePickerOpensSavesAndClosesOnDestroy() {
         if (QStandardPaths::findExecutable(QStringLiteral("dbus-daemon")).isEmpty())
             QSKIP("needs dbus-daemon for a private bus");
@@ -2961,6 +2966,7 @@ private slots:
         }
         QTRY_VERIFY(request.closed);
     }
+#endif
 
     void wiresPortalFilePickerSignalsInMainWindow() {
         QTemporaryDir dir;
@@ -2973,7 +2979,11 @@ private slots:
         QVERIFY(!mainQmlPath.isEmpty());
 
         Backend backend;
+#ifdef SCALETTA_DBUS
         PortalFilePicker filePicker(nullptr, QDBusConnection(QStringLiteral("disconnected-test")));
+#else
+        PortalFilePicker filePicker;
+#endif
         QQmlEngine engine;
         engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
         engine.rootContext()->setContextProperty(QStringLiteral("filePicker"), &filePicker);

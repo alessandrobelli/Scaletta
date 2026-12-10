@@ -1270,7 +1270,18 @@ QVariantMap Backend::renameNote(const QString &path, const QString &name) {
     }
 
     // The file first, then the links to it, all written as one job.
-    if (!QFile::rename(oldPath, target)) {
+    // Where names ignore case (Windows), a change of case alone goes
+    // through a name of its own first.
+    bool moved = false;
+    if (onlyCase && QFileInfo(target).exists()) {
+        const QString between = target + QStringLiteral(".renaming");
+        moved = !QFileInfo::exists(between) && QFile::rename(oldPath, between) && QFile::rename(between, target);
+        if (!moved && QFileInfo::exists(between))
+            QFile::rename(between, oldPath);
+    } else {
+        moved = QFile::rename(oldPath, target);
+    }
+    if (!moved) {
         setNotice(tr("Could not rename %1.").arg(old.fileName()));
         return result;
     }

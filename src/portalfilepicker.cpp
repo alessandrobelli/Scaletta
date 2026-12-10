@@ -1,5 +1,7 @@
 #include "portalfilepicker.h"
 
+#ifdef SCALETTA_DBUS
+
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusError>
@@ -285,3 +287,5 @@ void PortalFilePicker::clearPending() {
     m_pendingPath.clear();
     m_pendingAction = Action::None;
 }
+
+#endif // SCALETTA_DBUS

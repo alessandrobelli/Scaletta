@@ -12,7 +12,16 @@ endif()
 # Widgets and PrintSupport are for the system print dialog, which is why the
 # app runs a QApplication rather than a QGuiApplication.
 find_package(Qt6 REQUIRED COMPONENTS
-  Core Gui Concurrent Widgets PrintSupport Qml Quick QuickControls2 DBus Test GuiPrivate)
+  Core Gui Concurrent Widgets PrintSupport Qml Quick QuickControls2 Test GuiPrivate)
+# The desktop portal (file dialogs, light or dark, text size) is reached
+# over D-Bus on Linux; elsewhere the system's own dialogs and settings are
+# asked through Qt.
+# SCALETTA_NO_DBUS builds the Windows paths on Linux, to try them here.
+option(SCALETTA_NO_DBUS "Build without the desktop portal, as on Windows" OFF)
+if(UNIX AND NOT APPLE AND NOT SCALETTA_NO_DBUS)
+  set(SCALETTA_DBUS ON)
+  find_package(Qt6 REQUIRED COMPONENTS DBus)
+endif()
 
 # Everything but main.cpp, shared by the app and the tests, so each source
 # compiles once and a new file in src/ needs no line here.
@@ -22,8 +31,17 @@ add_library(omawrite_core STATIC ${omawrite_sources})
 target_include_directories(omawrite_core PUBLIC src)
 target_link_libraries(omawrite_core PUBLIC
   Qt6::Core Qt6::Gui Qt6::Concurrent Qt6::Widgets Qt6::PrintSupport
-  Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
-target_compile_options(omawrite_core PUBLIC -Wall -Wextra)
+  Qt6::Qml Qt6::Quick Qt6::QuickControls2)
+if(SCALETTA_DBUS)
+  target_link_libraries(omawrite_core PUBLIC Qt6::DBus)
+  target_compile_definitions(omawrite_core PUBLIC SCALETTA_DBUS)
+endif()
+if(MSVC)
+  # Sources are UTF-8; the "…" and “quotes” in them must stay that way.
+  target_compile_options(omawrite_core PUBLIC /W3 /utf-8 /permissive-)
+else()
+  target_compile_options(omawrite_core PUBLIC -Wall -Wextra)
+endif()
 
 add_executable(scaletta src/main.cpp src/resources.qrc)
 target_link_libraries(scaletta PRIVATE omawrite_core)
