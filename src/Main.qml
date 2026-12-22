@@ -446,12 +446,20 @@ ApplicationWindow {
 
     // Opens the note a [[Name]] link names. The name is looked for among
     // the notes Ctrl+O lists, then beside the note the link is in.
-    // Renaming the open note: the name is typed in the line at the bottom,
-    // and every [[link]] to the note follows it.
+    // Renaming the open note, and every [[link]] to it follows: a piece's
+    // name is typed over its title; a note with no title above it has the
+    // line at the bottom.
     property bool renaming: false
+    property bool renamingTitle: false
     function startRename() {
         if (!vault.enabled || docPath.length === 0 || page !== "doc")
             return;
+        if (pieceOpen && pieceHeader.visible) {
+            renaming = true;
+            renamingTitle = true;
+            pieceHeader.beginRename(docTitle);
+            return;
+        }
         renameField.text = docTitle;
         renaming = true;
         renameField.selectAll();
@@ -459,6 +467,8 @@ ApplicationWindow {
     }
     function endRename() {
         renaming = false;
+        renamingTitle = false;
+        pieceHeader.endRename();
         editor.forceActiveFocus();
     }
     function finishRename(name) {
@@ -467,6 +477,8 @@ ApplicationWindow {
         if (!done.ok)
             return;
         renaming = false;
+        renamingTitle = false;
+        pieceHeader.endRename();
         // The note is opened again from its new place; the caret stays.
         Qt.callLater(function() {
             editor.cursorPosition = Math.min(caret, editor.length);
@@ -1449,6 +1461,12 @@ ApplicationWindow {
                 title: win.docTitle
                 onWalked: editor.forceActiveFocus()
                 onRenameRequested: win.startRename()
+                onRenameAccepted: (name) => win.finishRename(name)
+                onRenameCancelled: win.endRename()
+                onRenameDropped: {
+                    win.renaming = false;
+                    win.renamingTitle = false;
+                }
             }
 
             TextEdit {
@@ -2167,7 +2185,7 @@ ApplicationWindow {
             // The new name of the note, typed where the messages are.
             Row {
                 objectName: "renameRow"
-                visible: win.renaming
+                visible: win.renaming && !win.renamingTitle
                 spacing: win.scaledSize(8)
                 anchors.verticalCenter: parent.verticalCenter
 
@@ -2215,7 +2233,7 @@ ApplicationWindow {
                 font.family: "IBM Plex Mono"
                 font.pixelSize: win.scaledSize(11)
                 // While a name is typed, only what is said about it shows.
-                visible: text !== "" && (!win.renaming || backend.statusLasting)
+                visible: text !== "" && (!win.renaming || win.renamingTitle || backend.statusLasting)
 
                 MouseArea {
                     anchors.fill: parent

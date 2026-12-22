@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main, master]
+    # A version tag also publishes the zip as a release.
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -89,3 +91,35 @@ jobs:
           name: ${{ env.ZIP }}
           path: dist/${{ env.ZIP }}.zip
           retention-days: 30
+
+  release:
+    name: Publish the release
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag says the app's version
+        run: |
+          version=$(sed -n 's/^project(scaletta VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in CMakeLists.txt"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Scaletta-${{ env.VERSION }}-windows-x64
+          path: dist
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "dist/Scaletta-$VERSION-windows-x64.zip" \
+            --title "Scaletta $VERSION" \
+            --notes "Windows: unzip and run \`scaletta.exe\`. Linux: see the README. What changed is in CHANGELOG.md."

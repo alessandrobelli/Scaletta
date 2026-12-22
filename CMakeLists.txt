@@ -44,6 +44,8 @@ else()
 endif()
 
 add_executable(scaletta src/main.cpp src/resources.qrc)
+# A window, not a console program: on Windows no terminal opens beside it.
+set_target_properties(scaletta PROPERTIES WIN32_EXECUTABLE TRUE)
 # The one place the version is said; the app shows it in Settings.
 target_compile_definitions(scaletta PRIVATE SCALETTA_VERSION="${PROJECT_VERSION}")
 target_link_libraries(scaletta PRIVATE omawrite_core)

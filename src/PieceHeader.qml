@@ -21,6 +21,21 @@ Item {
     signal walked()
     // The title was pressed: the window offers to rename the note.
     signal renameRequested()
+    // Renaming happens on the title itself: Enter gives the new name,
+    // Escape takes it back, and going elsewhere drops it.
+    property bool renaming: false
+    signal renameAccepted(string name)
+    signal renameCancelled()
+    signal renameDropped()
+    function beginRename(name) {
+        titleInput.text = name;
+        renaming = true;
+        titleInput.selectAll();
+        titleInput.forceActiveFocus();
+    }
+    function endRename() {
+        renaming = false;
+    }
     readonly property var lists: {
         project.revision;
         return project.checklists;
@@ -132,6 +147,9 @@ Item {
                 anchors.right: fields.left
                 text: header.title
                 elide: Text.ElideRight
+                // Out of sight while its name is typed over it, keeping
+                // its place so nothing below moves.
+                opacity: header.renaming ? 0 : 1
                 color: header.app.textColor
                 font.family: backend.editorFont
                 font.pixelSize: header.app.editorFontPixelSize
@@ -139,10 +157,32 @@ Item {
 
                 MouseArea {
                     objectName: "pieceTitleArea"
+                    enabled: !header.renaming
                     width: Math.min(parent.width, parent.contentWidth)
                     height: parent.height
                     cursorShape: Qt.IBeamCursor
                     onClicked: header.renameRequested()
+                }
+            }
+
+            TextInput {
+                id: titleInput
+                objectName: "pieceTitleInput"
+                visible: header.renaming
+                anchors.left: titleMark.right
+                anchors.right: fields.left
+                anchors.verticalCenter: titleText.verticalCenter
+                clip: true
+                color: header.app.textColor
+                selectionColor: backend.themeAccent
+                selectedTextColor: header.app.pageColor
+                font: titleText.font
+                Keys.onReturnPressed: header.renameAccepted(text)
+                Keys.onEnterPressed: header.renameAccepted(text)
+                Keys.onEscapePressed: header.renameCancelled()
+                onActiveFocusChanged: if (!activeFocus && header.renaming) {
+                    header.renaming = false;
+                    header.renameDropped();
                 }
             }
 

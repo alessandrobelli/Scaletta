@@ -922,7 +922,8 @@ private slots:
         QCOMPARE(desk.named(u"stripOtherKind"_s).first()->property("text").toString(), u"· Quests"_s);
     }
 
-    // F2 renames the open note in the line at the bottom. Its unsaved words
+    // F2 renames the open piece on its title, where it stands, with nothing
+    // below it moving and no field at the bottom. Its unsaved words
     // go with it, every link to it follows, a link in code and a link to
     // another note of the same name stay, and the message about it stays
     // through the saves that follow until it is clicked.
@@ -940,9 +941,21 @@ private slots:
         QMetaObject::invokeMethod(editor, "insert", Q_ARG(int, 0), Q_ARG(QString, u"Loud. "_s));
         QVERIFY(desk.backend.modified());
 
+        QQuickItem *text = qobject_cast<QQuickItem *>(editor);
+        // The checklists under the title lay out a moment after the piece
+        // opens: the text's place is taken once it has settled.
+        QPointF textAt(-1, -1);
+        QTRY_VERIFY([&] {
+            const QPointF now = text->mapToScene(QPointF(0, 0));
+            const bool settled = now == textAt;
+            textAt = now;
+            return settled;
+        }());
         QTest::keyClick(desk.window, Qt::Key_F2);
-        QTRY_COMPARE(desk.named(u"renameField"_s).size(), 1);
-        QQuickItem *field = desk.named(u"renameField"_s).first();
+        QTRY_COMPARE(desk.named(u"pieceTitleInput"_s).size(), 1);
+        QVERIFY(desk.named(u"renameField"_s).isEmpty());
+        QCOMPARE(text->mapToScene(QPointF(0, 0)), textAt);
+        QQuickItem *field = desk.named(u"pieceTitleInput"_s).first();
         QTRY_VERIFY(field->hasActiveFocus());
         QCOMPARE(field->property("text").toString(), u"Knock"_s);
         // A name a link cannot carry is refused, and the field stays.
@@ -951,7 +964,7 @@ private slots:
         QTest::keyClick(desk.window, Qt::Key_Return);
         QVERIFY(desk.backend.statusLasting());
         QVERIFY(QFileInfo::exists(desk.quest));
-        QCOMPARE(desk.named(u"renameField"_s).size(), 1);
+        QCOMPARE(desk.named(u"pieceTitleInput"_s).size(), 1);
         field->setProperty("text", u"Door"_s);
         QTest::keyClick(desk.window, Qt::Key_Return);
 
@@ -962,7 +975,7 @@ private slots:
         QCOMPARE(read(desk.f.path(u"Quests/Row.md"_s)), u"Ask at the [[Door]], or [[Door|the door]].\n"_s);
         QCOMPARE(read(desk.f.path(u"Ideas.md"_s)), u"`[[Knock]]` stays, and so does [[Other/Knock]].\n"_s);
         QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Door"_s);
-        QTRY_VERIFY(desk.named(u"renameField"_s).isEmpty());
+        QTRY_VERIFY(desk.named(u"pieceTitleInput"_s).isEmpty());
         QVERIFY(desk.backend.statusLasting());
         // (The plural is the catalogue's, which these tests do not load.)
         const QString said = desk.backend.status();
@@ -980,6 +993,37 @@ private slots:
                           label->mapToScene(QPointF(4, label->height() / 2)).toPoint());
         QTRY_VERIFY(desk.backend.status().isEmpty());
         QVERIFY(!desk.backend.statusLasting());
+    }
+
+    // A note with no title above it is renamed in the line at the bottom,
+    // and the text does not move while the name is typed.
+    void aNoteWithoutATitleIsRenamedAtTheBottom() {
+        Desk desk;
+        QVERIFY(desk.window);
+        write(desk.f.path(u"Ideas.md"_s), u"A loose thought.\n"_s);
+        desk.backend.vault()->rescan();
+        desk.backend.open(QUrl::fromLocalFile(desk.f.path(u"Ideas.md"_s)));
+        QTRY_COMPARE(desk.window->property("docTitle").toString(), u"Ideas"_s);
+        QVERIFY(!desk.window->property("pieceOpen").toBool());
+        QObject *editor = desk.window->findChild<QObject *>(u"sourceEditor"_s);
+        QQuickItem *text = qobject_cast<QQuickItem *>(editor);
+        QVERIFY(text);
+        QPointF textAt(-1, -1);
+        QTRY_VERIFY([&] {
+            const QPointF now = text->mapToScene(QPointF(0, 0));
+            const bool settled = now == textAt;
+            textAt = now;
+            return settled;
+        }());
+        text->forceActiveFocus();
+        QTest::keyClick(desk.window, Qt::Key_F2);
+        QTRY_COMPARE(desk.named(u"renameField"_s).size(), 1);
+        QVERIFY(desk.named(u"pieceTitleInput"_s).isEmpty());
+        QTest::qWait(100);
+        QCOMPARE(text->mapToScene(QPointF(0, 0)), textAt);
+        QTest::keyClick(desk.window, Qt::Key_Escape);
+        QTRY_VERIFY(desk.named(u"renameField"_s).isEmpty());
+        QCOMPARE(text->mapToScene(QPointF(0, 0)), textAt);
     }
 
     // Alt+C puts the keyboard on the checklists: arrows walk them, Space

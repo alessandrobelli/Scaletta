@@ -2,6 +2,17 @@
 
 What changed in Scaletta, newest first. Scaletta has no numbered release yet, so the changes are grouped by date.
 
+## 2026-12-22
+
+### Changed
+
+- A piece is renamed on its title: `F2`, or a click on the title, puts the name in place to type over, and nothing below it moves. A note with no title above it still takes its new name in the line at the bottom.
+- A version tag publishes the Windows zip as a GitHub release, and the README says how to install on Windows.
+
+### Fixed
+
+- On Windows, a terminal window no longer opens beside Scaletta.
+
 ## 2026-12-10
 
 ### Added

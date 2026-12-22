@@ -88,6 +88,16 @@ To make your own, press a structure's name, type a new name and press `Enter`: t
 
 ## Install
 
+### Windows
+
+Download `Scaletta-…-windows-x64.zip` from the [latest release](https://github.com/alessandrobelli/scaletta/releases/latest), unzip it anywhere, and run `scaletta.exe` in the `Scaletta` folder. Nothing is installed: to remove it, delete the folder.
+
+The builds are not signed yet, so the first time Windows may say "Windows protected your PC": press **More info**, then **Run anyway**.
+
+To see whether a newer version is out, press `check for updates` at the end of Settings. It asks GitHub only when pressed.
+
+### Linux (Omarchy)
+
 Scaletta installs beside Omawrite and keeps its own settings, so you can have both.
 
 ```sh
@@ -142,6 +152,10 @@ Everything from Omawrite, plus:
 The eight `Alt` keys with arrows and letters act on a kind's tab, where the strip is, and are yours to change. **Settings** has a *Shortcuts* section: press an action's keys, then the new ones. `Backspace` leaves an action without keys, and `reset` gives it back the ones it came with.
 
 Some keys are refused, and the reason shows in red under that action: a key you write with (a letter, a digit, an arrow on its own), a key that belongs to the text (copy, paste, moving by word), a key the app already uses, and a key another action has. A key a desktop tends to keep for itself, such as anything with Super, is accepted with a note that it may never reach the app.
+
+## Releases
+
+A tag `vX.Y.Z` matching the version in `CMakeLists.txt` builds the Windows zip and attaches it to a GitHub release of that name.
 
 ## Build and test
 
